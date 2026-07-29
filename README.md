@@ -48,8 +48,8 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 # 开发：联调本地小红书解析（npm run dev:xhs）
 # VITE_XHS_PARSE_URL=http://127.0.0.1:8788/api/xhs-parse
 
-# 可选：Plausible 访问统计（填你的站点域名，不含 https://）
-# VITE_ANALYTICS_DOMAIN=dandanhub.vip
+# 可选：UStat 访问统计（生产构建默认已内置；本地调试可取消注释）
+# VITE_USTAT_SCRIPT_URL=https://019fabc0-e34a-7ca9-a362-6aa1b6d0b625.spst2.com/ustat.js
 ```
 
 生产环境（Netlify）前端默认同域 `/.netlify/functions/ai-preprocess`，一般无需配置 `VITE_AI_PREPROCESS_URL`。

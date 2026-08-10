@@ -160,14 +160,37 @@ async function main() {
     return
   }
 
-  const { chromium } = await import('playwright')
+  const skip =
+    process.env.SKIP_PLAYWRIGHT === '1' ||
+    process.env.SKIP_PLAYWRIGHT === 'true' ||
+    process.env.CF_PAGES === '1'
+  if (skip) {
+    console.warn('[prerender] SKIP_PLAYWRIGHT/CF_PAGES, skip HTML prerender')
+    return
+  }
+
+  let chromium
+  try {
+    ;({ chromium } = await import('playwright'))
+  } catch (error) {
+    console.warn('[prerender] playwright not installed, skip:', error.message)
+    return
+  }
+
+  let browser
+  try {
+    browser = await chromium.launch({ headless: true })
+  } catch (error) {
+    console.warn('[prerender] browser launch failed, skip:', error.message)
+    return
+  }
+
   const port = 4173 + Math.floor(Math.random() * 200)
   const server = await createStaticServer(DIST_DIR, port)
   const baseHtml = readFileSync(join(DIST_DIR, 'index.html'), 'utf8')
   const config = loadSeoConfig()
   const siteUrl = resolveSiteUrl(config)
 
-  const browser = await chromium.launch({ headless: true })
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
 
   try {
@@ -195,5 +218,6 @@ async function main() {
 
 main().catch((error) => {
   console.error('[prerender] failed:', error.message)
-  process.exit(1)
+  // 预渲染失败不拖垮生产部署
+  process.exit(0)
 })

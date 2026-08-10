@@ -9,6 +9,7 @@
     "dev:ai": "tsx server/ai-preprocess/dev-server.ts",
     "dev:xhs": "tsx server/xhs-parse/dev-server.ts",
     "build": "npm run build:packages && node scripts/generate-og-png.mjs && node scripts/generate-gallery-pages.mjs && node scripts/generate-seo.mjs --pre && vite build && node scripts/generate-seo.mjs --post && node scripts/prerender.mjs",
+    "build:cf": "npm run build:packages && node scripts/generate-gallery-pages.mjs && node scripts/generate-seo.mjs --pre && vite build && node scripts/generate-seo.mjs --post",
     "preview": "vite preview",
     "generate:palette": "node scripts/generate-palette.mjs",
     "generate:landing-compare": "node scripts/generate-landing-compare.mjs",
@@ -29,6 +30,7 @@
     "vue-router": "^4.3.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251105.0",
     "@netlify/functions": "^2.8.2",
     "@types/three": "^0.184.1",
     "@vitejs/plugin-vue": "^5.0.4",

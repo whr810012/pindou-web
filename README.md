@@ -52,7 +52,7 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 # VITE_USTAT_SCRIPT_URL=https://019fabc0-e34a-7ca9-a362-6aa1b6d0b625.spst2.com/ustat.js
 ```
 
-生产环境（Netlify）前端默认同域 `/.netlify/functions/ai-preprocess`，一般无需配置 `VITE_AI_PREPROCESS_URL`。
+生产环境前端默认同域 `/pindou/api/ai-preprocess`（Cloudflare Pages Functions），一般无需配置 `VITE_AI_PREPROCESS_URL`。
 
 ### AI 预处理（二期，BYOK）
 
@@ -113,27 +113,36 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 
 `bead-core` 已拆为独立 npm 包 [@wangdandan810012/bead-core](https://www.npmjs.com/package/@wangdandan810012/bead-core)（源码：[GitHub](https://github.com/whr810012/bead-core)），含 `conversion/` 模块及单元测试。详见 [docs/BEAD_CORE_SPLIT.md](docs/BEAD_CORE_SPLIT.md)。
 
-## Netlify 部署
+## Cloudflare Pages 部署
 
-1. 在 [Netlify](https://app.netlify.com/) 导入 GitHub 仓库 `whr810012/pindou-web`，分支 `main`
-2. `netlify.toml` 已配置构建与 Functions，一般无需手改：
-   - **Build command**: `npx playwright install chromium && npm run build`
-   - **Publish directory**: `dist`
-   - **Functions**: `netlify/functions`
-3. **环境变量**（Site configuration → Environment variables）：
+1. 在 [Cloudflare Pages](https://dash.cloudflare.com/) 导入仓库，根目录为 `pindou-web`（若独立仓库则根目录）
+2. 构建配置：
+   - **Build command**: `npm run build:cf`（跳过 Playwright，适用于 Cloudflare）
+   - **Build output directory**: `dist`
+   - **Node version**: `20`
+3. Hub 侧设置 `PINDOU_ORIGIN=https://<本项目>.pages.dev`
+4. **环境变量**（Settings → Environment variables）：
 
 | 变量 | 说明 |
 |------|------|
-| `VITE_SITE_URL` | 正式站点 URL，如 `https://dandanhub.vip/pindou` |
+| `VITE_SITE_URL` | 正式站点 URL，如 `https://dandanhub.vip/pindou`（构建时注入） |
 | `ALLOWED_ORIGIN` | CORS 来源（可选，默认 `*`） |
+| `XHS_MOCK` | `true` 时小红书解析走 mock |
 
 **不要**在生产环境配置 `JIMENG_ACCESS_KEY_ID` / `JIMENG_API_KEY`（BYOK 由用户提供凭证）。
 
-改环境变量后需 **Trigger deploy → Clear cache and deploy site** 重新构建。
+API 由 Pages Functions 提供：`/pindou/api/ai-preprocess`、`/pindou/api/xhs-parse`（见 `functions/`）。`wrangler.toml` 已开 `nodejs_compat`。
 
-### Function 超时说明
+> Cloudflare Functions CPU 时限偏紧，AI 图生图若超时可考虑 Workers 付费档或缩短轮询。
 
-AI 图生图可能需 10～25 秒。`netlify.toml` 中 `ai-preprocess` 已设 `timeout = 26`（**Pro 计划**生效）。免费版上限约 10 秒，可能出现 504。
+### 历史：Netlify
+
+[`netlify.toml`](netlify.toml) 仍可用：
+
+- **Build**: `npx playwright install chromium && npm run build`
+- **Functions**: `netlify/functions`
+
+AI 超时：`timeout = 26` 需 Netlify Pro。
 
 ## SEO
 
@@ -143,7 +152,7 @@ AI 图生图可能需 10～25 秒。`netlify.toml` 中 `ai-preprocess` 已设 `t
 
 - `public/sitemap.xml`、`public/robots.txt`
 - `dist/index.html` 注入 meta / JSON-LD
-- 预渲染 `/`、`/gallery`、`/workspace` 静态 HTML
+- 预渲染 `/`、`/gallery`、`/workspace` 静态 HTML（`SKIP_PLAYWRIGHT=1` 时跳过）
 
 **关键配置：**
 

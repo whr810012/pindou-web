@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -6,6 +6,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const root = join(__dirname, '..')
 const svgPath = join(root, 'public', 'static', 'seo', 'og-cover.svg')
 const pngPath = join(root, 'public', 'static', 'seo', 'og-cover.png')
+
+function shouldSkipPlaywright() {
+  const flag = process.env.SKIP_PLAYWRIGHT
+  return flag === '1' || flag === 'true' || process.env.CF_PAGES === '1'
+}
 
 async function generateWithPlaywright() {
   const { chromium } = await import('playwright')
@@ -21,13 +26,28 @@ async function generateWithPlaywright() {
 }
 
 async function main() {
+  if (shouldSkipPlaywright()) {
+    console.warn('[og-png] skip Playwright (SKIP_PLAYWRIGHT or CF_PAGES)', {
+      hasPng: existsSync(pngPath),
+    })
+    return
+  }
+
   if (!existsSync(svgPath)) {
     console.error('[og-png] missing', svgPath)
     process.exit(1)
   }
 
-  await generateWithPlaywright()
-  console.log('[og-png] wrote', pngPath)
+  try {
+    await generateWithPlaywright()
+    console.log('[og-png] wrote', pngPath)
+  } catch (error) {
+    // CI / Cloudflare 通常无浏览器；不阻断主构建
+    console.warn(
+      '[og-png] Playwright unavailable, skip:',
+      error instanceof Error ? error.message : error,
+    )
+  }
 }
 
 main().catch((error) => {

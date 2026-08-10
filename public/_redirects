@@ -1,0 +1,7 @@
+# Vite base=/pindou/：把 /pindou 映射到站点根产物
+/pindou /index.html 200
+/pindou/ /index.html 200
+/pindou/* /:splat 200
+
+# SPA fallback
+/* /index.html 200

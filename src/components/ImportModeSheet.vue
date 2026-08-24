@@ -1,58 +1,103 @@
 <script setup lang="ts">
 import PButton from '@/components/ui/PButton.vue'
 import PDrawer from '@/components/ui/PDrawer.vue'
+import type { ImportModeGroup } from '@pindou/app-shared'
 
-defineProps<{
-  show: boolean
-}>()
+withDefaults(
+  defineProps<{
+    show: boolean
+    recommendedGroup?: ImportModeGroup
+    recommendedReason?: string
+    analyzing?: boolean
+  }>(),
+  {
+    recommendedGroup: 'direct',
+    recommendedReason: '',
+    analyzing: false,
+  },
+)
 
 const emit = defineEmits<{
   close: []
-  choose: [mode: 'direct' | 'bead-prep' | 'pixel-art' | 'flat-tile']
+  choose: [group: ImportModeGroup]
 }>()
+
+const groups: Array<{ id: ImportModeGroup; title: string; desc: string }> = [
+  {
+    id: 'direct',
+    title: '直接生成图纸',
+    desc: '适合拼豆原图/像素稿，以及追求图片还原度的情况。按格子直接铺，尽量贴近原图。',
+  },
+  {
+    id: 'simplify',
+    title: '先简化再生成',
+    desc: '适合照片等其他图片。先做成中间图再出图纸，色块更干净、更好拼。',
+  },
+]
 </script>
 
 <template>
   <PDrawer :model-value="show" title="选择生成方式" @update:model-value="emit('close')">
-    <p class="import-mode__lead">
-      照片细节多时，直接用原图生成往往需要很高格数才不易失真。拼豆专用图会把照片简化为大色块、少渐变的参考图（类似 AI 卡通扁平预处理），再用较低格数快速出建议图纸。
-    </p>
+    <div class="import-mode__intro">
+      <p class="import-mode__lead">
+        拼豆原图、追求图片还原度：选「直接生成图纸」。其他图片：选「先简化再生成」。
+      </p>
+      <p v-if="analyzing" class="import-mode__hint">正在识别图片类型…</p>
+      <p v-else-if="recommendedReason" class="import-mode__hint">
+        {{ recommendedReason }} 也可点另一种方式。
+      </p>
+    </div>
 
     <div class="import-mode__options">
-      <button type="button" class="import-mode__card" @click="emit('choose', 'direct')">
-        <span class="import-mode__badge import-mode__badge--primary">方式一</span>
-        <strong>直接生成图纸</strong>
-        <p>用裁剪后的原图直接像素化，细节保留更多，适合愿意提高格数的场景。</p>
-      </button>
-
-      <button type="button" class="import-mode__card import-mode__card--accent" @click="emit('choose', 'bead-prep')">
-        <span class="import-mode__badge">方式二 · 推荐</span>
-        <strong>先生成拼豆专用图，再生成图纸</strong>
-        <p>简化为大色块参考图（非图纸），再交给正式管线匹配色板并生成建议图纸。</p>
-      </button>
-
-      <button type="button" class="import-mode__card" @click="emit('choose', 'pixel-art')">
-        <span class="import-mode__badge">方式三</span>
-        <strong>先转像素风，再生成图纸</strong>
-        <p>经典最近邻像素化，块状硬边，复古像素观感，再匹配色板生成图纸。</p>
-      </button>
-
-      <button type="button" class="import-mode__card" @click="emit('choose', 'flat-tile')">
-        <span class="import-mode__badge">方式四</span>
-        <strong>原图平铺（零处理）</strong>
-        <p>不做预处理与智能简化，按最近邻把原图平铺到格子上，再匹配色板生成图纸。</p>
+      <button
+        v-for="item in groups"
+        :key="item.id"
+        type="button"
+        class="import-mode__card"
+        :class="{ 'import-mode__card--accent': item.id === recommendedGroup }"
+        @click="emit('choose', item.id)"
+      >
+        <span
+          class="import-mode__badge"
+          :class="{ 'import-mode__badge--primary': item.id !== recommendedGroup }"
+        >
+          {{ item.id === recommendedGroup ? '推荐' : '备选' }}
+        </span>
+        <strong>{{ item.title }}</strong>
+        <p>{{ item.desc }}</p>
       </button>
     </div>
 
     <template #footer>
       <PButton block plain text="取消" @click="emit('close')" />
+      <PButton
+        block
+        type="primary"
+        :disabled="analyzing"
+        :text="analyzing ? '识别中…' : '使用推荐方式'"
+        @click="emit('choose', recommendedGroup)"
+      />
     </template>
   </PDrawer>
 </template>
 
 <style scoped lang="scss">
-.import-mode__lead {
+.import-mode__intro {
   margin: 0 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.import-mode__lead {
+  margin: 0;
+  font-size: $pindou-font-sm;
+  color: $pindou-text;
+  line-height: 1.65;
+}
+
+.import-mode__hint {
+  margin: 0;
   font-size: $pindou-font-sm;
   color: $pindou-text-secondary;
   line-height: 1.65;

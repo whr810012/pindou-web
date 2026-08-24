@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import type { MappedGrid } from '@wangdandan810012/bead-core'
 import { cloneGrid } from '@wangdandan810012/bead-core'
-import type { ProjectParams } from '../types/app.js'
+import type { ColorRemap, ProjectParams } from '../types/app.js'
 import { DEFAULT_PARAMS } from '../types/app.js'
 
 interface ProjectState {
@@ -13,6 +13,7 @@ interface ProjectState {
   grid: MappedGrid | null
   params: ProjectParams
   excludedPaletteIds: string[]
+  colorRemaps: ColorRemap[]
   dirty: boolean
   projectName: string
   savedProjectId: string | null
@@ -28,6 +29,7 @@ export const useProjectStore = defineStore('project', {
     grid: null,
     params: { ...DEFAULT_PARAMS },
     excludedPaletteIds: [],
+    colorRemaps: [],
     dirty: false,
     projectName: '未命名项目',
     savedProjectId: null,
@@ -78,7 +80,15 @@ export const useProjectStore = defineStore('project', {
       this.dirty = true
     },
     setParams(params: Partial<ProjectParams>) {
-      this.params = { ...this.params, ...params }
+      const next = { ...this.params, ...params }
+      const grid = Math.round(Number(next.gridWidth))
+      next.gridWidth = Number.isFinite(grid) ? Math.max(1, Math.min(256, grid)) : this.params.gridWidth
+      const merge = Number(next.mergeThreshold)
+      next.mergeThreshold = Number.isFinite(merge) ? Math.max(0, merge) : 0
+      const maxColors = Math.round(Number(next.maxColors))
+      next.maxColors = Number.isFinite(maxColors) ? Math.max(0, maxColors) : 0
+      next.despeckle = Boolean(next.despeckle)
+      this.params = next
       this.dirty = true
     },
     toggleExcluded(paletteId: string) {
@@ -90,12 +100,31 @@ export const useProjectStore = defineStore('project', {
     },
     restoreAllExcluded() {
       this.excludedPaletteIds = []
+      this.colorRemaps = []
       this.dirty = true
+    },
+    setColorRemaps(items: Array<{ fromId: string; toId: string }>) {
+      const incoming = new Map<string, string>()
+      for (const item of items) {
+        if (!item.fromId || !item.toId || item.fromId === item.toId) continue
+        incoming.set(item.fromId, item.toId)
+      }
+      if (!incoming.size) return
+      this.colorRemaps = [
+        ...this.colorRemaps.filter((item) => !incoming.has(item.fromId)),
+        ...Array.from(incoming, ([fromId, toId]) => ({ fromId, toId })),
+      ]
+      this.excludedPaletteIds = this.excludedPaletteIds.filter((id) => !incoming.has(id))
+      this.dirty = true
+    },
+    setColorRemap(fromId: string, toId: string) {
+      this.setColorRemaps([{ fromId, toId }])
     },
     loadSnapshot(data: {
       grid: MappedGrid
       params: ProjectParams
       excludedPaletteIds: string[]
+      colorRemaps?: ColorRemap[]
       projectName?: string
       sourcePath?: string
       sourcePreview?: string
@@ -109,6 +138,7 @@ export const useProjectStore = defineStore('project', {
         photoOptimize: { ...DEFAULT_PARAMS.photoOptimize, ...data.params.photoOptimize },
       }
       this.excludedPaletteIds = [...data.excludedPaletteIds]
+      this.colorRemaps = [...(data.colorRemaps ?? [])]
       this.projectName = data.projectName ?? '未命名项目'
       this.sourcePath = data.sourcePath ?? ''
       this.sourcePreview = data.sourcePreview ?? ''

@@ -10,6 +10,7 @@ export interface LoadedImage {
 export interface RenderGridOptions {
   cellSize: number
   showGrid?: boolean
+  beadStyle?: 'square' | 'tube'
   highlightPaletteId?: string | null
   completedCells?: Set<string>
   brandCodeLookup?: (paletteId: string) => string

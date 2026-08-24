@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-interface SampleImage {
-  label: string
-  path: string
-}
-
 defineProps<{
   dragOver?: boolean
-  samples: SampleImage[]
 }>()
 
 const emit = defineEmits<{
@@ -17,7 +11,6 @@ const emit = defineEmits<{
   ai: []
   xhs: []
   pixelText: []
-  sample: [path: string]
 }>()
 
 const pasteShortcut = computed(() => {
@@ -75,83 +68,31 @@ function onAltSource(key: (typeof altSources)[number]['key']) {
           </div>
         </div>
 
-        <span class="upload-zone__badge">本地处理 · 隐私安全</span>
-        <span class="upload-zone__eyebrow">{{ dragOver ? '松开鼠标' : '第一步' }}</span>
-        <h2 class="upload-zone__title">{{ dragOver ? '松开即可上传' : '上传你的图片' }}</h2>
-        <p class="upload-zone__desc">JPG · PNG · WebP · GIF</p>
+        <span class="upload-zone__badge">本地处理</span>
+        <h2 class="upload-zone__title">{{ dragOver ? '松开即可上传' : '上传图片' }}</h2>
+        <p class="upload-zone__desc">JPG · PNG · WebP · GIF，也可拖入或 {{ pasteShortcut }} 粘贴</p>
 
-        <div class="upload-zone__methods" aria-label="上传方式">
-          <span class="upload-method">
-            <span class="upload-method__icon" aria-hidden="true">↧</span>
-            拖入
-          </span>
-          <span class="upload-method">
-            <span class="upload-method__icon" aria-hidden="true">◎</span>
-            点击
-          </span>
-          <span class="upload-method">
-            <span class="upload-method__icon" aria-hidden="true">{{ pasteShortcut }}</span>
-            粘贴
-          </span>
-        </div>
-      </header>
-
-      <div class="upload-zone__panel" @click.stop>
-        <button type="button" class="upload-cta" @click="emit('pick')">
+        <button type="button" class="upload-cta" @click.stop="emit('pick')">
           <span class="upload-cta__shine" aria-hidden="true" />
           <span class="upload-cta__row">
-            <span class="upload-cta__glyph" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none">
-                <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.6" />
-                <path d="M8 14l2.5-2.5a1 1 0 0 1 1.4 0L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                <circle cx="9" cy="9" r="1.2" fill="currentColor" />
-              </svg>
-            </span>
-            <span class="upload-cta__copy">
-              <span class="upload-cta__text">选择图片</span>
-              <span class="upload-cta__sub">从相册或文件夹导入</span>
-            </span>
+            <span class="upload-cta__text">选择图片</span>
             <span class="upload-cta__arrow" aria-hidden="true">→</span>
           </span>
         </button>
 
-        <p class="upload-zone__or">或其他方式开始</p>
-
-        <div class="upload-alt" aria-label="其他导入方式">
+        <div class="upload-alt" aria-label="其他导入方式" @click.stop>
           <button
             v-for="item in altSources"
             :key="item.key"
             type="button"
-            class="upload-alt__btn"
-            :class="`upload-alt__btn--${item.tone}`"
+            class="upload-alt__link"
             @click="onAltSource(item.key)"
           >
-            <span class="upload-alt__icon" aria-hidden="true">{{ item.icon }}</span>
             {{ item.label }}
           </button>
         </div>
-      </div>
+      </header>
 
-      <footer class="upload-zone__footer" @click.stop>
-        <div class="upload-samples__head">
-          <span class="upload-samples__label">快速试用示例</span>
-          <span class="upload-samples__hint">无需准备图片</span>
-        </div>
-        <div class="upload-samples__grid">
-          <button
-            v-for="sample in samples"
-            :key="sample.path"
-            type="button"
-            class="sample-card"
-            @click="emit('sample', sample.path)"
-          >
-            <span class="sample-card__frame">
-              <img class="sample-card__thumb" :src="sample.path" :alt="sample.label" loading="lazy" />
-            </span>
-            <span class="sample-card__label">{{ sample.label }}</span>
-          </button>
-        </div>
-      </footer>
     </div>
 
     <div v-if="dragOver" class="upload-zone__drop-layer" aria-hidden="true">
@@ -252,40 +193,13 @@ function onAltSource(key: (typeof altSources)[number]['key']) {
 .upload-zone__layout {
   position: relative;
   z-index: 1;
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 20px;
   padding: 22px 18px 20px;
   border: 2px dashed rgba($pindou-primary, 0.2);
   border-radius: $pindou-radius-lg;
   background-color: rgba($pindou-bg-card, 0.94);
-  background-image:
-    linear-gradient(45deg, rgba($pindou-border, 0.22) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba($pindou-border, 0.22) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba($pindou-border, 0.22) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba($pindou-border, 0.22) 75%);
-  background-size: 14px 14px;
-  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
-  transition:
-    border-color $pindou-duration-normal $pindou-ease-out,
-    background-color $pindou-duration-normal $pindou-ease-out,
-    box-shadow $pindou-duration-normal $pindou-ease-out;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 10px;
-    border-radius: calc(#{$pindou-radius-lg} - 4px);
-    border: 1px dashed rgba($pindou-primary, 0.08);
-    pointer-events: none;
-  }
-
-  @media (min-width: 640px) {
-    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    grid-template-rows: auto auto;
-    padding: 24px 22px 20px;
-    gap: 20px 24px;
-  }
 }
 
 .upload-zone__hero {
@@ -294,12 +208,6 @@ function onAltSource(key: (typeof altSources)[number]['key']) {
   align-items: center;
   text-align: center;
   position: relative;
-
-  @media (min-width: 640px) {
-    align-items: flex-start;
-    text-align: left;
-    padding-right: 8px;
-  }
 }
 
 .upload-zone__visual {
@@ -473,6 +381,8 @@ function onAltSource(key: (typeof altSources)[number]['key']) {
   position: relative;
   overflow: hidden;
   width: 100%;
+  max-width: 280px;
+  margin: 16px auto 0;
   padding: 0;
   border: none;
   border-radius: $pindou-radius-md;
@@ -572,9 +482,26 @@ function onAltSource(key: (typeof altSources)[number]['key']) {
 }
 
 .upload-alt {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-top: 12px;
+}
+
+.upload-alt__link {
+  border: none;
+  background: none;
+  padding: 4px 0;
+  color: $pindou-text-muted;
+  font-size: $pindou-font-sm;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    color: $pindou-primary;
+    text-decoration: underline;
+  }
 }
 
 .upload-alt__btn {
@@ -648,102 +575,6 @@ function onAltSource(key: (typeof altSources)[number]['key']) {
     background: rgba(#c98a2e, 0.12);
     color: #b07a22;
   }
-}
-
-.upload-zone__footer {
-  grid-column: 1 / -1;
-  padding-top: 4px;
-  border-top: 1px solid rgba($pindou-border, 0.65);
-}
-
-.upload-samples__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.upload-samples__label {
-  font-size: $pindou-font-xs;
-  font-weight: 700;
-  color: $pindou-text-secondary;
-}
-
-.upload-samples__hint {
-  font-size: 10px;
-  color: $pindou-text-hint;
-}
-
-.upload-samples__grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-
-  @media (max-width: 420px) {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-.sample-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 5px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  text-align: center;
-  transition: transform $pindou-duration-fast;
-
-  &:hover {
-    transform: translateY(-2px);
-
-    .sample-card__frame {
-      border-color: rgba($pindou-primary, 0.45);
-      box-shadow: $pindou-shadow-sm;
-    }
-
-    .sample-card__label {
-      color: $pindou-primary;
-    }
-  }
-}
-
-.sample-card__frame {
-  aspect-ratio: 1;
-  padding: 6px;
-  border-radius: $pindou-radius-sm;
-  border: 1px solid $pindou-border-light;
-  background-color: #ece8e1;
-  background-image:
-    linear-gradient(45deg, #e0dbd3 25%, transparent 25%),
-    linear-gradient(-45deg, #e0dbd3 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #e0dbd3 75%),
-    linear-gradient(-45deg, transparent 75%, #e0dbd3 75%);
-  background-size: 10px 10px;
-  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
-  transition:
-    border-color $pindou-duration-fast,
-    box-shadow $pindou-duration-fast;
-}
-
-.sample-card__thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 4px;
-  display: block;
-  background: $pindou-bg-muted;
-  image-rendering: pixelated;
-}
-
-.sample-card__label {
-  font-size: 10px;
-  font-weight: 600;
-  color: $pindou-text-muted;
-  transition: color $pindou-duration-fast;
 }
 
 .upload-zone__drop-layer {

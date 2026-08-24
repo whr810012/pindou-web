@@ -9,6 +9,8 @@ import {
   suggestPrepColorCount,
   suggestGridWidthForPrepImage,
   suggestPrepMergeThreshold,
+  suggestCraftGridWidth,
+  clampSuggestGridWidth,
   type ImageContentHints,
   type PrepTargetDimensions,
 } from '@wangdandan810012/bead-core'
@@ -23,11 +25,13 @@ export {
   suggestPrepColorCount,
   suggestGridWidthForPrepImage,
   suggestPrepMergeThreshold,
+  suggestCraftGridWidth,
+  clampSuggestGridWidth,
 }
 
 /**
- * 照片：尽量 1 源像素 → 1 格（上限 maxGrid），清晰度优先。
- * 卡通：适度降格去噪。
+ * 按 29 拼板分档：小图 29、一般卡通 58、照片 87、线稿/五官 116。
+ * 不超过自动建议上限；滑条仍可由 UI 放到 maxGrid。
  */
 export function suggestGridWidth(
   imgWidth: number,
@@ -36,15 +40,7 @@ export function suggestGridWidth(
   isPhotoLike = true,
   detailSensitive = false,
 ): number {
-  const minEdge = Math.min(imgWidth, imgHeight)
-  if (isPhotoLike) {
-    return Math.max(48, Math.min(maxGrid, minEdge))
-  }
-  if (detailSensitive) {
-    return Math.max(64, Math.min(maxGrid, minEdge))
-  }
-  const target = Math.round(minEdge / 3)
-  return Math.max(40, Math.min(maxGrid, target))
+  return suggestCraftGridWidth(imgWidth, imgHeight, maxGrid, isPhotoLike, detailSensitive)
 }
 
 export function suggestModeForImage(
@@ -56,13 +52,12 @@ export function suggestModeForImage(
 }
 
 export function suggestMergeThreshold(
-  variance: number,
-  isPhotoLike = variance > 100,
-  detailSensitive = false,
+  _variance: number,
+  _isPhotoLike = false,
+  _detailSensitive = false,
 ): number {
-  if (isPhotoLike || detailSensitive) return 0
-  if (variance > 50) return 5
-  return 7
+  // 相似色合并会把眼睛、腮红吃进肤色，默认关闭；用户仍可在参数里手动打开。
+  return 0
 }
 
 export function suggestPalettePresetId(variance: number, isPhotoLike: boolean): string {
@@ -125,7 +120,7 @@ export function buildSuggestedParamsForFlatTile(
   maxGrid: number,
 ): SuggestedProjectParams {
   return {
-    gridWidth: Math.max(40, Math.min(maxGrid, width)),
+    gridWidth: clampSuggestGridWidth(width, maxGrid),
     mode: 'average',
     mergeThreshold: 0,
     maxColors: 0,
@@ -153,9 +148,10 @@ export function buildSuggestedParamsForPrepImage(
 ): SuggestedProjectParams {
   const distinctColors = meta?.colorCount ?? countDistinctColors(pixels, width, height)
   const hints = analyzeImageContent(pixels, width, height)
-  const gridWidth = meta?.gridWidth
-    ? Math.max(40, Math.min(maxGrid, meta.gridWidth))
-    : suggestGridWidthForPrepImage(width, height, maxGrid)
+  const gridWidth = clampSuggestGridWidth(
+    meta?.gridWidth ?? suggestGridWidthForPrepImage(width, height, maxGrid),
+    maxGrid,
+  )
 
   return {
     gridWidth,

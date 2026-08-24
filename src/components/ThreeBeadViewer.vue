@@ -36,7 +36,12 @@ function onResize() {
 </script>
 
 <template>
-  <div ref="hostRef" class="three-host" />
+  <div
+    ref="hostRef"
+    class="three-host"
+    role="img"
+    aria-label="拼豆立体预览"
+  />
 </template>
 
 <style scoped>

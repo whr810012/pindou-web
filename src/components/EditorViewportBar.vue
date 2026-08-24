@@ -37,11 +37,12 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: $pindou-space-sm;
-  padding: $pindou-space-sm 10px;
-  background: $pindou-bg-card;
-  border-radius: 10px;
-  margin-bottom: $pindou-space-sm;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba($pindou-primary, 0.12);
+  border-radius: $pindou-radius-md;
   box-shadow: $pindou-shadow-sm;
+  flex-wrap: wrap;
 }
 
 .group {
@@ -52,15 +53,19 @@ const emit = defineEmits<{
 
 .btn {
   min-width: 32px;
-  height: 32px;
-  line-height: 32px;
+  height: 34px;
+  line-height: 34px;
   text-align: center;
-  border: none;
+  border: 1px solid transparent;
   border-radius: $pindou-radius-sm;
-  background: $pindou-bg-muted;
+  background: linear-gradient(180deg, #fff 0%, $pindou-bg-subtle 100%);
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
+
+  &:hover {
+    border-color: rgba($pindou-primary, 0.2);
+  }
 }
 
 .btn.text {

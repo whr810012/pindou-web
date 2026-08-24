@@ -28,6 +28,7 @@ export type PageSeoKey =
   | 'paletteEditor'
   | 'guide'
   | 'beadCore'
+  | 'pixelText'
 
 const PAGE_ROUTES: Record<
   PageSeoKey,
@@ -103,6 +104,12 @@ const PAGE_ROUTES: Record<
     title: 'bead-core 使用文档 - npm @wangdandan810012/bead-core | Pindou',
     description:
       'bead-core 详细使用介绍：安装、色板与像素约定、runPipeline 参数、浏览器/Node 读图、拼豆 Prep、编辑与统计示例。CIEDE2000 配色，零 UI 依赖，MIT。',
+  },
+  pixelText: {
+    path: '/text',
+    title: '像素文字转拼豆 - Pindou',
+    description: '用色板颜色把英文或数字渲染成像素图，再进入工作台生成拼豆图纸。',
+    noindex: true,
   },
 }
 

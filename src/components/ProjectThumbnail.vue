@@ -7,8 +7,9 @@ const props = withDefaults(
   defineProps<{
     grid: MappedGrid
     size?: number
+    beadStyle?: 'square' | 'tube'
   }>(),
-  { size: 64 },
+  { size: 64, beadStyle: 'square' },
 )
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -25,6 +26,7 @@ function draw() {
   getImageAdapter().renderGrid(canvas, props.grid, {
     cellSize: cellSize.value,
     showGrid: false,
+    beadStyle: props.beadStyle,
     showColorCode: false,
   })
 }

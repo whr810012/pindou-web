@@ -53,26 +53,94 @@ export function showModal(options: {
 export function showActionSheet(options: {
   itemList: string[]
   success?: (res: { tapIndex: number }) => void
+  fail?: () => void
 }) {
-  const choice = window.prompt(
-    `选择操作（输入序号 1-${options.itemList.length}）:\n${options.itemList.map((t, i) => `${i + 1}. ${t}`).join('\n')}`,
-  )
-  const index = Number(choice) - 1
-  if (choice && index >= 0 && index < options.itemList.length) {
-    options.success?.({ tapIndex: index })
+  const existing = document.querySelector('.pindou-action-sheet')
+  existing?.remove()
+
+  const overlay = document.createElement('div')
+  overlay.className = 'pindou-action-sheet'
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+
+  const panel = document.createElement('div')
+  panel.className = 'pindou-action-sheet__panel'
+
+  const list = document.createElement('div')
+  list.className = 'pindou-action-sheet__list'
+
+  const close = (index: number | null) => {
+    overlay.remove()
+    document.removeEventListener('keydown', onKey)
+    if (index === null) options.fail?.()
+    else options.success?.({ tapIndex: index })
   }
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') close(null)
+  }
+
+  options.itemList.forEach((label, index) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'pindou-action-sheet__item'
+    button.textContent = label
+    button.addEventListener('click', () => close(index))
+    list.appendChild(button)
+  })
+
+  const cancel = document.createElement('button')
+  cancel.type = 'button'
+  cancel.className = 'pindou-action-sheet__cancel'
+  cancel.textContent = '取消'
+  cancel.addEventListener('click', () => close(null))
+
+  panel.appendChild(list)
+  panel.appendChild(cancel)
+  overlay.appendChild(panel)
+  overlay.addEventListener('click', (event) => {
+    if (event.target === overlay) close(null)
+  })
+  document.addEventListener('keydown', onKey)
+  document.body.appendChild(overlay)
+  requestAnimationFrame(() => overlay.classList.add('pindou-action-sheet--show'))
 }
 
-export function setClipboardData(options: { data: string; success?: () => void }) {
-  navigator.clipboard?.writeText(options.data).then(() => options.success?.()).catch(() => {
-    const ta = document.createElement('textarea')
-    ta.value = options.data
-    document.body.appendChild(ta)
-    ta.select()
-    document.execCommand('copy')
-    ta.remove()
-    options.success?.()
-  })
+function copyWithTextarea(text: string): boolean {
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.setAttribute('readonly', '')
+  ta.style.position = 'fixed'
+  ta.style.left = '-9999px'
+  document.body.appendChild(ta)
+  ta.select()
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  ta.remove()
+  return ok
+}
+
+export function setClipboardData(options: {
+  data: string
+  success?: () => void
+  fail?: () => void
+}) {
+  const done = (ok: boolean) => {
+    if (ok) options.success?.()
+    else options.fail?.()
+  }
+
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(options.data).then(() => done(true)).catch(() => {
+      done(copyWithTextarea(options.data))
+    })
+    return
+  }
+  done(copyWithTextarea(options.data))
 }
 
 export function getSystemInfoSync() {

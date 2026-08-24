@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import PDrawer from '@/components/ui/PDrawer.vue'
+import { showToast } from '@/utils/platform-ui'
 import { assetUrl } from '@/utils/assetUrl'
 
 interface TemplateItem {
@@ -18,18 +19,23 @@ const emit = defineEmits<{
 
 const items = ref<TemplateItem[]>([])
 const loading = ref(true)
+const loadError = ref('')
 
 onMounted(async () => {
   try {
     const res = await fetch(assetUrl('/static/templates/templates.json'))
+    if (!res.ok) throw new Error(`素材库加载失败（${res.status}）`)
     const data = (await res.json()) as { items: TemplateItem[] }
     items.value = (data.items ?? []).map((item) => ({
       ...item,
       thumbnail: assetUrl(item.thumbnail),
       image: assetUrl(item.image),
     }))
+    if (!items.value.length) loadError.value = '素材库是空的'
   } catch (error) {
     console.error(error)
+    loadError.value = error instanceof Error ? error.message : '素材库加载失败'
+    showToast({ title: loadError.value, icon: 'none' })
   } finally {
     loading.value = false
   }
@@ -47,6 +53,7 @@ function onPick(item: TemplateItem) {
       <h2 class="craft-drawer__title">素材库</h2>
       <p class="craft-hint">选择模板图片，一键进入工作台生成</p>
       <div v-if="loading" class="template-loading">加载中…</div>
+      <p v-else-if="loadError" class="template-loading">{{ loadError }}</p>
       <div v-else class="template-grid">
         <button
           v-for="item in items"

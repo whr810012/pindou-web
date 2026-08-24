@@ -29,6 +29,9 @@ export function drawCropToCanvas(
   const drawH = imgH * scale * ratio
   const x = (outSize - drawW) / 2 + offX * ratio
   const y = (outSize - drawH) / 2 + offY * ratio
+  // 放大时关掉平滑，避免细线五官被糊成灰边后降采样消失
+  const shrinking = drawW < imgW - 0.5 || drawH < imgH - 0.5
+  ctx.imageSmoothingEnabled = shrinking
   ctx.drawImage(img, x, y, drawW, drawH)
 }
 

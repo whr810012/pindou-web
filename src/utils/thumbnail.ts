@@ -1,4 +1,5 @@
 import type { MappedGrid } from '@wangdandan810012/bead-core'
+import { drawBeadCellVisual } from '@/utils/beadRenderer'
 
 const PREVIEW_MAX = 160
 
@@ -23,7 +24,11 @@ export async function createSourcePreview(path: string): Promise<string> {
   })
 }
 
-export async function renderGridThumbnail(grid: MappedGrid, maxSize = 96): Promise<string> {
+export async function renderGridThumbnail(
+  grid: MappedGrid,
+  maxSize = 96,
+  beadStyle: 'square' | 'tube' = 'square',
+): Promise<string> {
   const rows = grid.length
   const cols = grid[0]?.length ?? 0
   if (!rows || !cols) return ''
@@ -39,8 +44,14 @@ export async function renderGridThumbnail(grid: MappedGrid, maxSize = 96): Promi
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const cellData = grid[row][col]
-      ctx.fillStyle = cellData.isExternal ? '#f0f0f0' : cellData.hex
-      ctx.fillRect(col * cell, row * cell, cell, cell)
+      drawBeadCellVisual(ctx, {
+        x: col * cell,
+        y: row * cell,
+        size: cell,
+        fill: cellData.hex,
+        isExternal: cellData.isExternal,
+        beadStyle,
+      })
     }
   }
   return canvas.toDataURL('image/png')
@@ -66,6 +77,7 @@ export function renderGridFitBox(
   boxWidth: number,
   boxHeight: number,
   showGrid = false,
+  beadStyle: 'square' | 'tube' = 'square',
 ): string {
   const rows = grid.length
   const cols = grid[0]?.length ?? 0
@@ -88,12 +100,15 @@ export function renderGridFitBox(
       const cellData = grid[row][col]
       const x = ox + col * cell
       const y = oy + row * cell
-      ctx.fillStyle = cellData.isExternal ? '#E8E8E8' : cellData.hex
-      ctx.fillRect(x, y, cell, cell)
-      if (showGrid && cell >= 4) {
-        ctx.strokeStyle = 'rgba(0,0,0,0.12)'
-        ctx.strokeRect(x, y, cell, cell)
-      }
+      drawBeadCellVisual(ctx, {
+        x,
+        y,
+        size: cell,
+        fill: cellData.hex,
+        isExternal: cellData.isExternal,
+        showGrid,
+        beadStyle,
+      })
     }
   }
   return canvas.toDataURL('image/png')

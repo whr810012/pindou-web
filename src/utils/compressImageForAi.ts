@@ -9,7 +9,7 @@ export interface CompressImageOptions {
 }
 
 /**
- * 压缩图片供 AI 预处理上传，控制 Netlify Function payload 与超时。
+ * 压缩图片供 AI 预处理上传，控制 Function payload 与超时。
  */
 export async function compressImageForAi(
   imagePath: string,

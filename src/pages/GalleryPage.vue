@@ -19,7 +19,7 @@ usePageSeo('gallery')
 const router = useRouter()
 
 import type { MappedGrid } from '@wangdandan810012/bead-core'
-import type { ProjectParams } from '@/types/app'
+import type { ColorRemap, ProjectParams } from '@/types/app'
 
 interface GalleryItem {
   id: string
@@ -39,6 +39,7 @@ interface GalleryProjectPayload {
   params: ProjectParams
   grid: MappedGrid
   excludedPaletteIds: string[]
+  colorRemaps?: ColorRemap[]
   completedCells: string[]
   sourcePreview?: string
 }
@@ -59,8 +60,17 @@ const loadingProjectId = ref<string | null>(null)
 const project = useProjectStore()
 const paletteStore = usePaletteStore()
 
-const presetCount = computed(() => items.value.length)
+const props = defineProps<{
+  slug?: string
+}>()
+
+const presetCount = computed(() => visibleItems.value.length)
 const templateCount = computed(() => templates.value.length)
+const visibleItems = computed(() => {
+  const slug = props.slug?.trim()
+  if (!slug) return items.value
+  return items.value.filter((item) => item.id === slug)
+})
 const caseLandingLinks = computed(() =>
   items.value.map((item) => ({
     id: item.id,
@@ -83,6 +93,9 @@ onMounted(async () => {
       thumbnail: assetUrl(item.thumbnail),
       image: assetUrl(item.image),
     }))
+    if (props.slug && !items.value.some((item) => item.id === props.slug)) {
+      showToast({ title: '未找到该案例', icon: 'none' })
+    }
   } catch (error) {
     console.error(error)
     showToast({ title: '加载失败', icon: 'none' })
@@ -160,6 +173,7 @@ async function openFullProject(item: GalleryItem) {
       grid: data.grid,
       params: data.params,
       excludedPaletteIds: data.excludedPaletteIds ?? [],
+      colorRemaps: data.colorRemaps ?? [],
       projectName: data.name || item.title,
       sourcePreview: data.sourcePreview ?? item.thumbnail,
     })
@@ -261,8 +275,8 @@ async function useTemplate(item: TemplateItem) {
     </div>
 
     <template v-else-if="activeTab === 'presets'">
-      <ul v-if="items.length" class="gallery-list" role="list">
-        <li v-for="item in items" :key="item.id">
+      <ul v-if="visibleItems.length" class="gallery-list" role="list">
+        <li v-for="item in visibleItems" :key="item.id">
           <article
             class="card card--interactive gallery-card"
             :class="{ 'gallery-card--busy': loadingProjectId === item.id }"
@@ -271,6 +285,7 @@ async function useTemplate(item: TemplateItem) {
             :aria-label="item.projectFile ? `打开完整案例 ${item.title}` : `应用案例 ${item.title}`"
             @click="onPresetCardClick(item)"
             @keydown.enter="onPresetCardClick(item)"
+            @keydown.space.prevent="onPresetCardClick(item)"
           >
             <div class="gallery-card__thumb craft-preview-frame">
               <img :src="item.thumbnail" :alt="`${item.title}拼豆图案例`" loading="lazy" />
@@ -279,9 +294,9 @@ async function useTemplate(item: TemplateItem) {
               <h2 class="gallery-card__title">{{ item.title }}</h2>
               <p class="gallery-card__desc">{{ item.description }}</p>
               <div class="gallery-card__params">
-                <span class="gallery-chip">{{ item.gridWidth }} 格</span>
-                <span class="gallery-chip">{{ modeLabel(item.mode) }}</span>
-                <span class="gallery-chip">{{ paletteLabel(item.palettePresetId) }}</span>
+                <span class="craft-meta-chip">{{ item.gridWidth }} 格</span>
+                <span class="craft-meta-chip">{{ modeLabel(item.mode) }}</span>
+                <span class="craft-meta-chip">{{ paletteLabel(item.palettePresetId) }}</span>
               </div>
               <div v-if="item.tags.length" class="gallery-card__tags">
                 <PTag v-for="tag in item.tags" :key="tag" :text="tag" plain />
@@ -302,7 +317,7 @@ async function useTemplate(item: TemplateItem) {
         </li>
       </ul>
       <div v-else class="gallery-empty card craft-intro-card">
-        <p>暂无案例数据</p>
+        <p>{{ props.slug ? '未找到该案例' : '暂无案例数据' }}</p>
       </div>
     </template>
 
@@ -317,6 +332,7 @@ async function useTemplate(item: TemplateItem) {
             :aria-label="`加载模板 ${item.title}`"
             @click="useTemplate(item)"
             @keydown.enter="useTemplate(item)"
+            @keydown.space.prevent="useTemplate(item)"
           >
             <div class="gallery-card__thumb craft-preview-frame">
               <img :src="item.thumbnail" :alt="item.title" loading="lazy" />
@@ -550,17 +566,6 @@ async function useTemplate(item: TemplateItem) {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 10px;
-}
-
-.gallery-chip {
-  display: inline-flex;
-  padding: 3px 9px;
-  border-radius: $pindou-radius-pill;
-  background: rgba($pindou-primary, 0.08);
-  border: 1px solid rgba($pindou-primary, 0.12);
-  font-size: $pindou-font-xs;
-  font-weight: 600;
-  color: $pindou-text-secondary;
 }
 
 .gallery-card__tags {

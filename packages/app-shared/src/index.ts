@@ -19,6 +19,11 @@ export { useFocusStore } from './stores/focus.js'
 
 export { ProjectStorage, createProjectId } from './utils/projectStorage.js'
 export {
+  serializeSourcePixels,
+  deserializeSourcePixels,
+} from './utils/sourcePixelsRecord.js'
+export type { SerializedSourcePixels } from './utils/sourcePixelsRecord.js'
+export {
   loadCustomPalettes,
   saveCustomPalettes,
   createCustomPaletteId,
@@ -32,6 +37,7 @@ export { encodeParamPresetShare, decodeParamPresetShare } from './utils/paramPre
 export { debounce } from './utils/debounce.js'
 export * from './utils/cropMath.js'
 export * from './utils/suggestParams.js'
+export * from './utils/suggestImportMode.js'
 export * from './utils/focusZones.js'
 export * from './utils/paletteShare.js'
 export { encodeProjectShare, decodeProjectShare } from './utils/projectShare.js'
@@ -45,7 +51,15 @@ export {
   applySuggestedParamsForPrepImage,
   applySuggestedParamsForFlatTile,
   replaceColorInGrid,
+  applyColorRemaps,
 } from './utils/pipeline.js'
+export {
+  planMinorColorMerges,
+  countMinorColors,
+  DEFAULT_MINOR_MERGE_MAX,
+  DEFAULT_SIMILAR_DELTA_E,
+} from './utils/mergeMinorColors.js'
+export type { MinorColorMergePlan } from './utils/mergeMinorColors.js'
 export {
   resolveBackgroundPaletteIds,
   resolveEraserEntry,

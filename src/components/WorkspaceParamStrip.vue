@@ -35,6 +35,8 @@ const paletteLabel = computed(() => {
   return '色板'
 })
 
+const beadStyleLabel = computed(() => (props.params.beadStyle === 'tube' ? '圆管形' : '方形'))
+
 const hasCustomAdjust = computed(() => {
   const adj = props.params.imageAdjust
   return (
@@ -66,6 +68,10 @@ function bumpGrid(delta: number) {
 
 function toggleMode() {
   emit('update', { mode: props.params.mode === 'average' ? 'dominant' : 'average' })
+}
+
+function toggleBeadStyle() {
+  emit('update', { beadStyle: props.params.beadStyle === 'tube' ? 'square' : 'tube' })
 }
 </script>
 
@@ -121,6 +127,14 @@ function toggleMode() {
           @click="toggleMode"
         >
           {{ modeLabel }}
+        </button>
+        <button
+          type="button"
+          class="param-chip"
+          :disabled="controlsLocked"
+          @click="toggleBeadStyle"
+        >
+          {{ beadStyleLabel }}
         </button>
         <button
           type="button"

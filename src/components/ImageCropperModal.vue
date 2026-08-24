@@ -13,6 +13,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
   confirm: [path: string]
+  skip: []
 }>()
 
 const scale = ref(1)
@@ -155,6 +156,7 @@ function cropImageH5(
     </div>
     <template #footer>
       <PButton @click="emit('close')">取消</PButton>
+      <PButton plain text="跳过裁剪" @click="emit('skip')" />
       <PButton type="primary" @click="confirmCrop">确定</PButton>
     </template>
   </PDrawer>

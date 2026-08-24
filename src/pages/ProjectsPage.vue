@@ -8,6 +8,7 @@ import { showToast, showModal, setClipboardData } from '@/utils/platform-ui'
 import ProjectThumbnail from '@/components/ProjectThumbnail.vue'
 import type { SavedProject } from '@/types/app'
 import { ProjectStorage, createProjectId } from '@/utils/projectStorage'
+import { SourceImageStore } from '@/utils/sourceImageStore'
 import { gridMeta } from '@/utils/thumbnail'
 import { useFocusStore } from '@/stores/focus'
 import { usePaletteStore } from '@/stores/palette'
@@ -34,11 +35,12 @@ function refresh() {
 onMounted(refresh)
 onActivated(refresh)
 
-function openItem(item: SavedProject) {
+async function openItem(item: SavedProject) {
   project.loadSnapshot({
     grid: item.grid,
     params: item.params,
     excludedPaletteIds: item.excludedPaletteIds,
+    colorRemaps: item.colorRemaps,
     projectName: item.name,
     sourcePreview: item.sourcePreview,
     savedProjectId: item.id,
@@ -46,6 +48,10 @@ function openItem(item: SavedProject) {
   paletteStore.setPreset(item.params.palettePresetId)
   paletteStore.setBrand(item.params.brand)
   focus.loadCompleted(item.completedCells ?? [])
+  const original = await SourceImageStore.get(item.id)
+  if (original) {
+    project.hydrateSourcePixels(original.width, original.height, original.pixels)
+  }
   router.push('/workspace')
 }
 
@@ -56,6 +62,7 @@ function removeItem(id: string) {
     success: (res) => {
       if (!res.confirm) return
       ProjectStorage.remove(id)
+      void SourceImageStore.remove(id)
       refresh()
       showToast({ title: '已删除', icon: 'success' })
     },
@@ -78,8 +85,9 @@ function renameItem(item: SavedProject) {
   })
 }
 
-function duplicateItem(id: string) {
-  ProjectStorage.duplicate(id)
+async function duplicateItem(id: string) {
+  const copy = ProjectStorage.duplicate(id)
+  if (copy) await SourceImageStore.copy(id, copy.id)
   refresh()
   showToast({ title: '已复制', icon: 'success' })
 }
@@ -118,11 +126,13 @@ function shareItem(item: SavedProject) {
     params: item.params,
     grid: item.grid,
     excludedPaletteIds: item.excludedPaletteIds,
+    colorRemaps: item.colorRemaps ?? [],
     completedCells: item.completedCells ?? [],
   })
   setClipboardData({
     data: code,
     success: () => showToast({ title: '已复制分享码', icon: 'success' }),
+    fail: () => showToast({ title: '复制失败，请手动复制分享码', icon: 'none' }),
   })
 }
 
@@ -137,6 +147,7 @@ function importFromCode() {
       params: payload.params,
       grid: payload.grid,
       excludedPaletteIds: payload.excludedPaletteIds,
+      colorRemaps: payload.colorRemaps ?? [],
       completedCells: payload.completedCells,
     }
     ProjectStorage.save(saved)
@@ -192,6 +203,7 @@ function importFromCode() {
           :aria-label="`打开项目 ${item.name}`"
           @click="openItem(item)"
           @keydown.enter="openItem(item)"
+          @keydown.space.prevent="openItem(item)"
         >
           <div class="project-card__thumb craft-preview-frame">
             <ProjectThumbnail :grid="item.grid" :size="72" />
@@ -206,9 +218,9 @@ function importFromCode() {
             </div>
 
             <div class="project-card__chips">
-              <span class="project-chip">{{ itemMeta(item).cols }}×{{ itemMeta(item).rows }}</span>
-              <span class="project-chip">{{ itemMeta(item).colorCount }} 色</span>
-              <span class="project-chip">{{ itemMeta(item).beads }} 豆</span>
+              <span class="craft-meta-chip">{{ itemMeta(item).cols }}×{{ itemMeta(item).rows }}</span>
+              <span class="craft-meta-chip">{{ itemMeta(item).colorCount }} 色</span>
+              <span class="craft-meta-chip">{{ itemMeta(item).beads }} 豆</span>
             </div>
 
             <div v-if="focusProgress(item)" class="project-card__progress">
@@ -460,18 +472,6 @@ function importFromCode() {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
-}
-
-.project-chip {
-  display: inline-flex;
-  padding: 3px 9px;
-  border-radius: $pindou-radius-pill;
-  background: rgba($pindou-primary, 0.08);
-  border: 1px solid rgba($pindou-primary, 0.12);
-  font-size: $pindou-font-xs;
-  font-weight: 600;
-  color: $pindou-text-secondary;
-  font-variant-numeric: tabular-nums;
 }
 
 .project-card__progress {

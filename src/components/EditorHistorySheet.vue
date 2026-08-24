@@ -36,12 +36,15 @@ function formatTime(ts: number) {
 
 <template>
   <PDrawer :model-value="show" title="编辑历史" @update:model-value="(v) => !v && emit('close')">
-    <div class="header">
-      <span class="title">编辑历史（{{ editor.snapshotCount }} 步）</span>
-      <PButton size="sm" plain text="清空" @click="emit('clear')" />
-    </div>
-    <p class="hint">点击任一步骤可回退到该状态</p>
-    <div class="list">
+    <div class="history-sheet">
+      <div class="history-head">
+        <div>
+          <span class="title">编辑历史（{{ editor.snapshotCount }} 步）</span>
+          <p class="hint">点击任一步骤可回退到该状态</p>
+        </div>
+        <PButton size="sm" plain text="清空" @click="emit('clear')" />
+      </div>
+      <div class="list">
       <div
         v-for="step in steps"
         :key="step.index"
@@ -49,54 +52,100 @@ function formatTime(ts: number) {
         :class="{ current: step.label === '当前' }"
         @click="emit('jump', step.index)"
       >
-        <span class="label">{{ step.label }}</span>
-        <span class="time">{{ step.time }}</span>
+        <span class="row-main">
+          <span class="label">{{ step.label }}</span>
+          <span class="time">{{ step.time }}</span>
+        </span>
+        <span class="jump">{{ step.label === '当前' ? '当前' : '回到这里' }}</span>
+      </div>
       </div>
     </div>
   </PDrawer>
 </template>
 
 <style scoped lang="scss">
-.header {
+.history-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba($pindou-primary, 0.12);
+  border-radius: $pindou-radius-md;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba($pindou-primary-light, 0.45));
 }
 
 .title {
-  font-weight: 600;
+  display: block;
+  font-family: $pindou-font-display;
+  font-size: $pindou-font-md;
+  font-weight: 800;
 }
 
 .hint {
-  font-size: 12px;
-  color: #888;
-  margin-bottom: 10px;
+  margin: 6px 0 0;
+  font-size: $pindou-font-xs;
+  color: $pindou-text-muted;
 }
 
 .list {
-  max-height: 50vh;
+  max-height: 52vh;
   overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .row {
   display: flex;
   justify-content: space-between;
-  padding: 10px 8px;
-  border-bottom: 1px solid #f0f0f0;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid $pindou-border-light;
+  border-radius: $pindou-radius-sm;
+  background: $pindou-bg-card;
   cursor: pointer;
+
+  &:hover {
+    border-color: rgba($pindou-primary, 0.24);
+    box-shadow: $pindou-shadow-sm;
+  }
+}
+
+.row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
 .row.current {
-  background: #f0f7ff;
+  background: rgba($pindou-primary, 0.08);
+  border-color: rgba($pindou-primary, 0.22);
 }
 
 .label {
-  font-size: 14px;
+  font-size: $pindou-font-sm;
+  font-weight: 700;
+  color: $pindou-text;
 }
 
 .time {
-  font-size: 12px;
-  color: #999;
+  font-size: $pindou-font-xs;
+  color: $pindou-text-muted;
+}
+
+.jump {
+  flex-shrink: 0;
+  font-size: $pindou-font-xs;
+  font-weight: 700;
+  color: $pindou-primary;
 }
 </style>

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { MappedGrid } from '@wangdandan810012/bead-core'
+import { drawBeadCellVisual } from '@/utils/beadRenderer'
 
 const props = defineProps<{
   grid: MappedGrid | null
   row: number
   col: number
   cellSize?: number
+  beadStyle?: 'square' | 'tube'
   codeLookup?: (paletteId: string) => string
   visible: boolean
 }>()
@@ -61,11 +63,17 @@ function drawMagnifier() {
       const cell = props.grid![row][col]
       const x = (col - c0) * cs * zoom
       const y = (row - r0) * cs * zoom
-      ctx.fillStyle = cell.isExternal ? '#e8e8e8' : cell.hex
-      ctx.fillRect(x, y, cs * zoom, cs * zoom)
-      ctx.strokeStyle = row === props.row && col === props.col ? '#2979ff' : 'rgba(0,0,0,0.15)'
-      ctx.lineWidth = row === props.row && col === props.col ? 3 : 1
-      ctx.strokeRect(x, y, cs * zoom, cs * zoom)
+      drawBeadCellVisual(ctx, {
+        x,
+        y,
+        size: cs * zoom,
+        fill: cell.hex,
+        isExternal: cell.isExternal,
+        showGrid: true,
+        beadStyle: props.beadStyle ?? 'square',
+        outlineColor: row === props.row && col === props.col ? '#2979ff' : 'rgba(0,0,0,0.15)',
+        outlineWidth: row === props.row && col === props.col ? 3 : 1,
+      })
     }
   }
 }

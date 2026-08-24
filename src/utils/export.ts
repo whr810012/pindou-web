@@ -2,6 +2,7 @@ import type { BrandSystem, ColorStat, MappedGrid } from '@wangdandan810012/bead-
 import { computeColorStats } from '@wangdandan810012/bead-core'
 import type { ExportSettings } from '@/types/app'
 import { BOARD_SIZE, BEADS_PER_BAG } from '@/types/app'
+import { drawBeadCellVisual } from '@/utils/beadRenderer'
 
 export { BOARD_SIZE, BEADS_PER_BAG }
 
@@ -54,13 +55,14 @@ export async function renderPatternCanvas(
   grid: MappedGrid,
   settings: ExportSettings,
   codeLookup: (paletteId: string) => string,
+  beadStyle: 'square' | 'tube' = 'square',
 ): Promise<string> {
   const layout = getPatternLayout(grid, settings.cellSize, settings.showRuler)
   const canvas = document.createElement('canvas')
   canvas.width = layout.width
   canvas.height = layout.height
   const ctx = canvas.getContext('2d')!
-  drawPattern(ctx, grid, settings, codeLookup, layout)
+  drawPattern(ctx, grid, settings, codeLookup, layout, beadStyle)
   return canvas.toDataURL('image/png')
 }
 
@@ -158,6 +160,7 @@ function drawPattern(
   settings: ExportSettings,
   codeLookup: (paletteId: string) => string,
   layout: PatternLayout,
+  beadStyle: 'square' | 'tube',
 ) {
   const cellSize = settings.cellSize
   if (settings.showRuler) drawRuler(ctx, layout, cellSize)
@@ -169,13 +172,14 @@ function drawPattern(
       if (cell.isExternal) continue
       const x = offsetX + col * cellSize
       const y = offsetY + row * cellSize
-      ctx.fillStyle = cell.hex
-      ctx.fillRect(x, y, cellSize, cellSize)
-      if (settings.showGrid) {
-        ctx.strokeStyle = 'rgba(0,0,0,0.2)'
-        ctx.lineWidth = 1
-        ctx.strokeRect(x, y, cellSize, cellSize)
-      }
+      drawBeadCellVisual(ctx, {
+        x,
+        y,
+        size: cellSize,
+        fill: cell.hex,
+        showGrid: settings.showGrid,
+        beadStyle,
+      })
       if (settings.showColorCode) {
         ctx.fillStyle = '#111'
         ctx.font = `${Math.max(8, Math.floor(cellSize * 0.35))}px sans-serif`
@@ -237,13 +241,14 @@ async function renderGridToDataUrl(
   grid: MappedGrid,
   settings: ExportSettings,
   codeLookup: (paletteId: string) => string,
+  beadStyle: 'square' | 'tube',
 ): Promise<string> {
   const layout = getPatternLayout(grid, settings.cellSize, settings.showRuler)
   const canvas = document.createElement('canvas')
   canvas.width = layout.width
   canvas.height = layout.height
   const ctx = canvas.getContext('2d')!
-  drawPattern(ctx, grid, settings, codeLookup, layout)
+  drawPattern(ctx, grid, settings, codeLookup, layout, beadStyle)
   return canvas.toDataURL('image/png')
 }
 
@@ -277,10 +282,11 @@ async function exportSinglePagePdf(
   codeLookup: (paletteId: string) => string,
   title: string,
   stats: ColorStat[],
+  beadStyle: 'square' | 'tube',
 ): Promise<Blob> {
   const { jsPDF } = await import('jspdf')
   const layout = getPatternLayout(grid, settings.cellSize, settings.showRuler)
-  const patternData = await renderGridToDataUrl(grid, settings, codeLookup)
+  const patternData = await renderGridToDataUrl(grid, settings, codeLookup, beadStyle)
 
   const orientation = layout.width > layout.height ? 'landscape' : 'portrait'
   const pdf = new jsPDF({ orientation, unit: 'px', format: [layout.width, layout.height + PDF_HEADER] })
@@ -306,6 +312,7 @@ async function exportBoardsPdf(
   codeLookup: (paletteId: string) => string,
   title: string,
   stats: ColorStat[],
+  beadStyle: 'square' | 'tube',
 ): Promise<Blob> {
   const { jsPDF } = await import('jspdf')
   const totalRows = grid.length
@@ -331,7 +338,7 @@ async function exportBoardsPdf(
       if (pageIndex > 0) pdf.addPage(pageFormat, orientation)
 
       const chunk = sliceGrid(grid, br * BOARD_SIZE, bc * BOARD_SIZE, BOARD_SIZE)
-      const patternData = await renderGridToDataUrl(chunk, chunkSettings, codeLookup)
+      const patternData = await renderGridToDataUrl(chunk, chunkSettings, codeLookup, beadStyle)
       const label = boardLabel(bc, br)
 
       pdf.setFontSize(14)
@@ -362,9 +369,10 @@ export async function exportPatternPdf(
   codeLookup: (paletteId: string) => string,
   title: string,
   stats: ColorStat[],
+  beadStyle: 'square' | 'tube' = 'square',
 ): Promise<Blob | null> {
   if (settings.pdfLayout === 'boards') {
-    return exportBoardsPdf(grid, settings, codeLookup, title, stats)
+    return exportBoardsPdf(grid, settings, codeLookup, title, stats, beadStyle)
   }
-  return exportSinglePagePdf(grid, settings, codeLookup, title, stats)
+  return exportSinglePagePdf(grid, settings, codeLookup, title, stats, beadStyle)
 }

@@ -17,7 +17,7 @@ function hexLuminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
-/** 解析用于背景剔除 / 橡皮的色�?ID 列表 */
+/** 解析用于背景剔除 / 橡皮的色号 ID 列表 */
 export function resolveBackgroundPaletteIds(entries: PaletteEntry[]): string[] {
   if (!entries.length) return []
 
@@ -31,7 +31,7 @@ export function resolveBackgroundPaletteIds(entries: PaletteEntry[]): string[] {
 
   const valid = entries.filter((e) => /^#[0-9A-F]{6}$/i.test(normalizeHex(e.hex)))
   if (valid.length) {
-    const lightest = [...valid].sort((a, b) => hexLuminance(a.hex) - hexLuminance(b.hex))
+    const lightest = [...valid].sort((a, b) => hexLuminance(b.hex) - hexLuminance(a.hex))
     return [lightest[0].id]
   }
 

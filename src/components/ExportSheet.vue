@@ -36,7 +36,15 @@ const showPdfLayout = computed(() => settings.value.format === 'pdf')
 watch(
   () => props.show,
   (visible) => {
-    if (visible) settings.value = { ...DEFAULT_EXPORT_SETTINGS }
+    if (!visible) return
+    try {
+      const raw = localStorage.getItem('pindou.export.settings')
+      settings.value = raw
+        ? { ...DEFAULT_EXPORT_SETTINGS, ...JSON.parse(raw) }
+        : { ...DEFAULT_EXPORT_SETTINGS }
+    } catch {
+      settings.value = { ...DEFAULT_EXPORT_SETTINGS }
+    }
   },
 )
 

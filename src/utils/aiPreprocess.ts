@@ -25,11 +25,8 @@ export interface AiPreprocessRunOptions extends AiPreprocessOptions {
 
 export const AI_MOCK_ENABLED = import.meta.env.VITE_AI_MOCK === 'true'
 
-const DEV_AI_URL = 'http://127.0.0.1:8787/api/ai-preprocess'
-
 const ENDPOINT =
-  import.meta.env.VITE_AI_PREPROCESS_URL ||
-  (import.meta.env.PROD ? assetUrl('/api/ai-preprocess') : DEV_AI_URL)
+  import.meta.env.VITE_AI_PREPROCESS_URL || assetUrl('/api/ai-preprocess')
 
 export const AI_PREPROCESS_ENABLED = Boolean(ENDPOINT) && !AI_MOCK_ENABLED
 

@@ -11,7 +11,9 @@ npm install
 npm run dev
 ```
 
-开发地址默认：<http://localhost:5173>
+开发地址默认：<http://localhost:5173/pindou/>
+
+`npm run dev` 会把 `/pindou/api/ai-preprocess`、`/pindou/api/xhs-parse` 代理到本地 8787 / 8788。AI 和小红书仍需另开 `npm run dev:ai` / `npm run dev:xhs`（或设 `VITE_AI_MOCK=true`）。
 
 ## 脚本
 
@@ -24,7 +26,7 @@ npm run dev
 | `npm run build:packages` | 仅编译 `packages/app-shared` |
 | `npm run preview` | 预览 `dist` |
 | `npm run type-check` | `vue-tsc` 类型检查 |
-| `npm run test` | 运行 `bead-core` 与根目录单元测试 |
+| `npm run test` | 运行 `packages/app-shared` 与 `src`、server 单元测试 |
 | `npm run test:ai` | 运行 AI 预处理服务单元测试 |
 | `npm run test:xhs` | 运行小红书解析单元测试 |
 | `npm run generate:palette` | 生成色板数据 |
@@ -36,7 +38,7 @@ npm run dev
 复制 `.env.example` 为 `.env.local`（勿提交）：
 
 ```env
-# 构建与 SEO（Netlify 环境变量中同样配置）
+# 构建与 SEO（Cloudflare Pages 环境变量中同样配置）
 VITE_SITE_URL=https://dandanhub.vip/pindou
 
 # 开发：Canvas 本地模拟 AI（无需后端与凭证）
@@ -60,7 +62,7 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 
 1. 在火山引擎开通 [图像生成大模型](https://www.volcengine.com/docs/86081/1804465?lang=zh)，创建 IAM AccessKey（绑定 `CVFullAccess`）
 2. 在工作台「AI 预处理」面板粘贴 `AccessKey.txt` 全文（仅存本机 `localStorage`）
-3. 图片经 Netlify Function 转发至火山 SeedEdit 图生图 API 处理
+3. 图片经本站 Cloudflare Pages Function 转发至火山 SeedEdit 图生图 API 处理
 
 | 风格 | 说明 | 适用场景 |
 |------|------|----------|
@@ -82,7 +84,7 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 | **AI** | 去背景（matting）风格 |
 | **编辑** | 自动裁边；编辑器水平/垂直翻转 |
 | **项目流转** | 分享码导入导出 |
-| **小红书** | 粘贴分享文案解析图集（Netlify Function） |
+| **小红书** | 粘贴分享文案解析图集（Cloudflare Pages Function） |
 | **工具** | 像素文字生成 `/text`；落地页原图对比滑块 |
 
 小红书解析详见 [server/xhs-parse/README.md](server/xhs-parse/README.md)。
@@ -95,9 +97,9 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 | **画廊** | 完整可编辑案例（含 grid），一键进工作台 |
 | **参数预设** | `pindou-params-v1:` 分享码导入导出 |
 | **教程** | `/guide` 拼豆入门、分板打印、熨烫技巧（SEO 索引） |
-| **统计** | 可选 Plausible（`VITE_ANALYTICS_DOMAIN`） |
+| **统计** | 可选 UStat（`VITE_USTAT_SCRIPT_URL`） |
 
-生成画廊完整案例：`npm run generate:gallery-projects`（需 Playwright + 已编译 `bead-core`）。
+生成画廊完整案例：`npm run generate:gallery-projects`（需 Playwright）。
 
 ## 第五期功能（清晰度升级）
 
@@ -106,8 +108,8 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 | **转换引擎** | 独立 `convertImageToPattern` 管线：预处理 → 保边降采样 → CIEDE2000 感知配色 |
 | **配色算法** | 色板匹配由 Oklab 升级为 CIEDE2000（ΔE），与主流拼豆工具一致 |
 | **采样策略** | 最近邻格心采样 + Canvas 关闭平滑，避免边缘被区域平均抹糊 |
-| **智能参数** | 上传后自动识别照片/卡通：照片尽量 1 像素 → 1 格、合并阈值 0、轻锐化；卡通适度降格 |
-| **上限提升** | 最大格宽 256、源图边长 4096；默认格数 100、合并阈值 0 |
+| **智能参数** | 上传后自动识别照片/卡通：默认按 29/58/87 拼板分档，照片可开降噪/锐化；卡通适度降格 |
+| **上限提升** | 最大格宽 256、源图边长 4096；自动建议不超过 87，滑条仍可到 256 |
 | **预览交互** | 图纸预览支持 Ctrl+滚轮 / 双指捏合缩放与复位 |
 | **渲染** | 拼豆 Canvas 像素化显示；上传换图时自动清除上一张的排除色号 |
 
@@ -152,7 +154,7 @@ AI 超时：`timeout = 26` 需 Netlify Pro。
 
 - `public/sitemap.xml`、`public/robots.txt`
 - `dist/index.html` 注入 meta / JSON-LD
-- 预渲染 `/`、`/gallery`、`/workspace` 静态 HTML（`SKIP_PLAYWRIGHT=1` 时跳过）
+- 预渲染 `/`、`/gallery`、`/workspace`、`/guide`、`/bead-core` 静态 HTML（`SKIP_PLAYWRIGHT=1` 或 `build:cf` 时跳过）
 
 **关键配置：**
 
@@ -189,29 +191,16 @@ AI 超时：`timeout = 26` 需 Netlify Pro。
 
 ```
 pindou-web/
-├── netlify/
-│   ├── functions/          # Netlify Functions（AI 预处理）
-│   └── netlify.toml
+├── functions/              # Cloudflare Pages Functions（生产 API）
+├── netlify/                # 历史 Netlify Functions，仍可用
 ├── server/
 │   ├── ai-preprocess/      # AI 服务端逻辑、提示词、本地 dev-server
 │   └── xhs-parse/          # 小红书分享解析、本地 dev-server
 ├── packages/
-│   ├── app-shared/         # 共享 store、工具、平台抽象
-│   └── bead-core/          # 已拆至 github.com/whr810012/bead-core
+│   └── app-shared/         # 共享 store、工具、平台抽象
 ├── public/
 ├── scripts/                # SEO、预渲染、画廊页、OG 图
 ├── src/
-│   ├── adapters/           # H5 图片加载与 Canvas 渲染
-│   ├── components/
-│   ├── pages/
-│   ├── platform/           # Web 平台 Port 实现
-│   ├── router/
-│   ├── stores/
-│   ├── styles/
-│   └── utils/
-├── seo.config.json
-├── vite.config.ts
-└── package.json
 ```
 
 ## 技术要点

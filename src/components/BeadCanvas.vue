@@ -11,6 +11,7 @@ const props = withDefaults(
     grid: MappedGrid | null
     cellSize?: number
     showGrid?: boolean
+    beadStyle?: 'square' | 'tube'
     highlightPaletteId?: string | null
     completedCells?: Set<string>
     codeLookup?: (paletteId: string) => string
@@ -36,6 +37,7 @@ const props = withDefaults(
   {
     cellSize: 10,
     showGrid: true,
+    beadStyle: 'square',
     highlightPaletteId: null,
     completedCells: () => new Set<string>(),
     showColorCode: false,
@@ -84,6 +86,7 @@ function buildRenderOptions(): RenderGridOptions {
     cellSize: renderCellSize.value,
     layoutWidth: layoutWidth > 0 ? layoutWidth : undefined,
     showGrid: props.showGrid,
+    beadStyle: props.beadStyle,
     highlightPaletteId: props.highlightPaletteId,
     completedCells: props.completedCells,
     brandCodeLookup: props.codeLookup,
@@ -104,6 +107,7 @@ function structureKey(): string {
     renderCellSize.value,
     props.fillWidth,
     props.showGrid,
+    props.beadStyle,
     props.showColorCode,
     props.highlightPaletteId,
     props.simpleExternal,
@@ -392,6 +396,7 @@ watch(
     props.containerWidth,
     measuredBoxWidth.value,
     props.showGrid,
+    props.beadStyle,
     props.highlightPaletteId,
     props.showColorCode,
     props.simpleExternal,

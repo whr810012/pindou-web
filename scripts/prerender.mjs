@@ -218,6 +218,5 @@ async function main() {
 
 main().catch((error) => {
   console.error('[prerender] failed:', error.message)
-  // 预渲染失败不拖垮生产部署
-  process.exit(0)
+  process.exit(1)
 })

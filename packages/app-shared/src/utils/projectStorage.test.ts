@@ -76,4 +76,12 @@ describe('ProjectStorage', () => {
     const normalized = normalizeSavedProject(project)
     expect(normalized.sourcePreview).toBeUndefined()
   })
+
+  it('updates focus progress without rewriting the grid', () => {
+    const id = createProjectId()
+    ProjectStorage.save(sampleProject(id))
+    ProjectStorage.updateCompletedCells(id, ['0,0', '0,1'])
+    expect(ProjectStorage.get(id)?.completedCells).toEqual(['0,0', '0,1'])
+    expect(ProjectStorage.get(id)?.grid[0]?.[0]?.paletteId).toBe('a')
+  })
 })

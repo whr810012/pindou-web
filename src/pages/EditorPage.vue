@@ -30,8 +30,6 @@ const viewScale = ref(1)
 const viewOffset = ref({ x: 0, y: 0 })
 const panEnabled = ref(false)
 const statusCollapsed = ref(false)
-const guideDismissed = ref(false)
-const GUIDE_KEY = 'pindou.editor.guide.dismissed'
 const STATUS_KEY = 'pindou.editor.status.collapsed'
 
 const grid = computed(() => project.grid)
@@ -61,6 +59,10 @@ const replaceFromCode = computed(() =>
   editor.replaceFromId ? paletteStore.getDisplayCode(editor.replaceFromId) : '',
 )
 
+const selectedCode = computed(() =>
+  editor.selectedPaletteId ? paletteStore.getDisplayCode(editor.selectedPaletteId) : '未选色',
+)
+
 const statusHint = computed(() => {
   if (editor.tool === 'replace' && !editor.replaceFromId) {
     return '第 1 步：点击图纸上要替换的旧颜色（再点同色可取消）'
@@ -82,7 +84,6 @@ const replaceModeActive = computed(
 )
 
 onMounted(async () => {
-  guideDismissed.value = localStorage.getItem(GUIDE_KEY) === '1'
   statusCollapsed.value = localStorage.getItem(STATUS_KEY) === '1'
   window.addEventListener('keydown', onKeyDown)
   if (paletteStore.activeEntries.length === 0) {
@@ -97,11 +98,6 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeyDown)
 })
-
-function dismissGuide() {
-  guideDismissed.value = true
-  localStorage.setItem(GUIDE_KEY, '1')
-}
 
 function toggleStatusCollapsed() {
   statusCollapsed.value = !statusCollapsed.value
@@ -365,12 +361,14 @@ function onKeyDown(event: KeyboardEvent) {
 <template>
   <div class="page page--editor">
     <header class="craft-editor-bar">
-      <button type="button" class="craft-editor-back" @click="goBack">← 工作台</button>
       <div class="editor-title">
         <span class="name">{{ project.projectName }}</span>
         <span v-if="grid" class="meta">{{ grid[0]?.length }}×{{ grid.length }} 格</span>
       </div>
-      <PButton size="mini" plain text="完成" @click="goBack" />
+      <div class="editor-head-actions">
+        <PButton size="mini" plain text="历史" @click="historyVisible = true" />
+        <PButton size="mini" type="primary" text="完成" @click="goBack" />
+      </div>
     </header>
 
     <div v-if="!grid" class="empty-state">
@@ -379,6 +377,7 @@ function onKeyDown(event: KeyboardEvent) {
     </div>
 
     <template v-else>
+      <div class="editor-shell">
       <div
         class="status-bar"
         :class="{
@@ -393,42 +392,39 @@ function onKeyDown(event: KeyboardEvent) {
               {{ toolMeta.label }}
               <span v-if="toolMeta.shortcut" class="status-bar__kbd">{{ toolMeta.shortcut }}</span>
             </span>
-            <span v-if="!statusCollapsed" class="status-bar__hint">{{ statusHint }}</span>
-            <span
-              v-if="!statusCollapsed && !guideDismissed"
-              class="status-bar__guide"
-            >
-              色板选色后点击或拖动画布；滚轮缩放，开启「平移」可移动视图。
-              <button type="button" class="status-bar__guide-dismiss" @click.stop="dismissGuide">
-                知道了
-              </button>
+            <span class="status-bar__meta-row">
+              <span class="status-pill">
+                <span
+                  v-if="editor.selectedPaletteId && editor.tool !== 'eraser'"
+                  class="status-pill__swatch"
+                  :style="{ backgroundColor: editor.selectedHex }"
+                />
+                {{ editor.tool === 'eraser' ? '空白擦除' : `当前色 ${selectedCode}` }}
+              </span>
+              <span v-if="replaceModeActive" class="status-pill status-pill--warn">
+                旧色 {{ replaceFromCode }}
+              </span>
             </span>
+            <span v-if="!statusCollapsed" class="status-bar__hint">{{ statusHint }}</span>
           </span>
           <span class="status-bar__chevron">{{ statusCollapsed ? '▾' : '▴' }}</span>
         </button>
-        <div v-if="replaceModeActive && !statusCollapsed" class="status-bar__replace">
-          <span
-            class="status-bar__swatch"
-            :style="{ backgroundColor: replaceFromEntry?.hex || '#ccc' }"
-          />
-          <span>旧色 {{ replaceFromCode }}</span>
-          <span class="status-bar__arrow">→</span>
-          <span>点色板完成替换</span>
-        </div>
       </div>
 
-      <EditorViewportBar
-        :scale="viewScale"
-        :pan-enabled="panEnabled"
-        @zoom-in="zoomIn"
-        @zoom-out="zoomOut"
-        @reset="resetView"
-        @toggle-pan="togglePan"
-      />
+      <div class="editor-controls">
+        <EditorViewportBar
+          :scale="viewScale"
+          :pan-enabled="panEnabled"
+          @zoom-in="zoomIn"
+          @zoom-out="zoomOut"
+          @reset="resetView"
+          @toggle-pan="togglePan"
+        />
 
-      <div class="flip-bar">
-        <PButton size="mini" plain text="↔ 水平翻转" @click="flipHorizontal" />
-        <PButton size="mini" plain text="↕ 垂直翻转" @click="flipVertical" />
+        <div class="flip-bar">
+          <PButton size="mini" plain text="↔ 水平翻转" @click="flipHorizontal" />
+          <PButton size="mini" plain text="↕ 垂直翻转" @click="flipVertical" />
+        </div>
       </div>
 
       <div class="canvas-area">
@@ -436,6 +432,7 @@ function onKeyDown(event: KeyboardEvent) {
           :grid="grid"
           :cell-size="12"
           :show-grid="true"
+          :bead-style="project.params.beadStyle"
           :interactive="true"
           :rect-select-mode="rectMode"
           :drag-paint="dragPaint && !panEnabled"
@@ -453,8 +450,19 @@ function onKeyDown(event: KeyboardEvent) {
           @stroke-end="onStrokeEnd"
         />
       </div>
+      </div>
 
       <div class="editor-dock">
+        <FloatingToolbar
+          :tool="editor.tool"
+          :can-undo="editor.canUndo"
+          :can-redo="editor.canRedo"
+          :history-count="editor.snapshotCount"
+          @change="changeTool"
+          @undo="undo"
+          @redo="redo"
+          @history="historyVisible = true"
+        />
         <FloatingPalette
           v-if="editor.tool !== 'eraser'"
           :entries="paletteStore.activeEntries"
@@ -475,16 +483,6 @@ function onKeyDown(event: KeyboardEvent) {
             </div>
           </div>
         </div>
-        <FloatingToolbar
-          :tool="editor.tool"
-          :can-undo="editor.canUndo"
-          :can-redo="editor.canRedo"
-          :history-count="editor.snapshotCount"
-          @change="changeTool"
-          @undo="undo"
-          @redo="redo"
-          @history="historyVisible = true"
-        />
       </div>
       <EditorHistorySheet
         :show="historyVisible"
@@ -497,9 +495,32 @@ function onKeyDown(event: KeyboardEvent) {
 </template>
 
 <style scoped lang="scss">
+.craft-editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: $pindou-space-sm;
+  padding: 10px 12px;
+  border: 1px solid rgba($pindou-primary, 0.12);
+  border-radius: $pindou-radius-md;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba($pindou-primary-light, 0.45));
+  box-shadow: $pindou-shadow-sm;
+}
+
+.editor-shell {
+  margin-bottom: calc(188px + var(--pindou-safe-bottom, 0px));
+}
+
 .editor-title {
   flex: 1;
   min-width: 0;
+}
+
+.editor-head-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .name {
@@ -520,20 +541,21 @@ function onKeyDown(event: KeyboardEvent) {
 .flip-bar {
   display: flex;
   gap: 8px;
-  margin-bottom: $pindou-space-sm;
+  flex-wrap: wrap;
 }
 
 .status-bar {
   margin-bottom: $pindou-space-sm;
-  background: $pindou-bg-card;
-  border-radius: $pindou-radius-sm;
-  border: 1px solid $pindou-border-light;
+  background: linear-gradient(180deg, $pindou-bg-card 0%, rgba($pindou-primary-light, 0.32) 100%);
+  border-radius: $pindou-radius-md;
+  border: 1px solid rgba($pindou-primary, 0.12);
   overflow: hidden;
+  box-shadow: $pindou-shadow-sm;
 }
 
 .status-bar--warn {
   background: $pindou-warning-bg;
-  border-color: transparent;
+  border-color: rgba($pindou-warning, 0.16);
 }
 
 .status-bar__main {
@@ -569,6 +591,12 @@ function onKeyDown(event: KeyboardEvent) {
   color: $pindou-text;
 }
 
+.status-bar__meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .status-bar--warn .status-bar__title {
   color: $pindou-warning;
 }
@@ -589,6 +617,34 @@ function onKeyDown(event: KeyboardEvent) {
   font-size: $pindou-font-sm;
   color: $pindou-text-secondary;
   line-height: 1.45;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: $pindou-radius-pill;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba($pindou-primary, 0.12);
+  font-size: $pindou-font-xs;
+  font-weight: 600;
+  color: $pindou-text-secondary;
+}
+
+.status-pill--warn {
+  background: rgba($pindou-warning, 0.1);
+  border-color: rgba($pindou-warning, 0.22);
+  color: $pindou-warning;
+}
+
+.status-pill__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  flex-shrink: 0;
 }
 
 .status-bar--warn .status-bar__hint {
@@ -618,38 +674,28 @@ function onKeyDown(event: KeyboardEvent) {
   line-height: 1.6;
 }
 
-.status-bar__replace {
-  display: flex;
-  align-items: center;
+.editor-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
-  padding: 0 12px 10px;
-  font-size: $pindou-font-xs;
-  color: $pindou-warning;
-}
-
-.status-bar__swatch {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  flex-shrink: 0;
-}
-
-.status-bar__arrow {
-  opacity: 0.7;
+  margin-bottom: $pindou-space-sm;
 }
 
 .canvas-area {
   overflow: auto;
-  max-height: calc(100vh - 300px);
-  border-radius: $pindou-radius-sm;
-  background: $pindou-bg-muted;
-  padding: 8px;
-  margin-bottom: calc(260px + var(--pindou-safe-bottom, 0px));
+  max-height: calc(100vh - 270px);
+  border-radius: $pindou-radius-md;
+  background:
+    linear-gradient(rgba($pindou-text, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba($pindou-text, 0.03) 1px, transparent 1px),
+    linear-gradient(180deg, #f7f3ee 0%, #ece6dc 100%);
+  background-size: 20px 20px, 20px 20px, auto;
+  padding: 12px;
+  border: 1px solid $pindou-border;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), $pindou-shadow-sm;
 
   @media (max-width: 640px) {
-    max-height: calc(100vh - 280px);
-    margin-bottom: calc(280px + var(--pindou-safe-bottom, 0px));
+    max-height: calc(100vh - 252px);
   }
 }
 
@@ -681,10 +727,10 @@ function onKeyDown(event: KeyboardEvent) {
 
 .eraser-bar {
   background: rgba(255, 255, 255, 0.97);
-  border-radius: 12px;
+  border-radius: $pindou-radius-md;
   padding: 12px 14px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  border: 1px dashed $pindou-border-light;
+  box-shadow: $pindou-shadow-md;
+  border: 1px dashed rgba($pindou-primary, 0.2);
 }
 
 .eraser-preview {
@@ -709,5 +755,11 @@ function onKeyDown(event: KeyboardEvent) {
   font-size: $pindou-font-xs;
   color: $pindou-text-muted;
   line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  .editor-controls {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

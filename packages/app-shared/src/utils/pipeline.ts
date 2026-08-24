@@ -37,11 +37,13 @@ export async function processCurrentProject() {
       excludedPaletteIds: project.excludedPaletteIds,
       palette: paletteStore.activeEntries,
       flatTile: project.params.flatTile,
+      despeckle: project.params.despeckle,
     },
   )
 
-  project.setGrid(result.grid)
-  return result.grid
+  const grid = applyColorRemaps(result.grid, project.colorRemaps, paletteStore.activeEntries)
+  project.setGrid(grid)
+  return grid
 }
 
 export function pickImage(): Promise<string> {
@@ -68,7 +70,7 @@ export async function hydrateProjectSourceFromPath(path: string): Promise<boolea
   }
 }
 
-/** 新图上传后根据尺寸与内容自动建议参数，并清除上一张图的排除色�?*/
+/** 新图上传后根据尺寸与内容自动建议参数，并清除上一张图的排除色 */
 export function applySuggestedParamsForImage(width: number, height: number, pixels: Uint8ClampedArray) {
   const project = useProjectStore()
   const maxGrid = getPlatform().getMaxGridWidth()
@@ -109,4 +111,20 @@ export function replaceColorInGrid(
       return { paletteId: toId, hex: toHex }
     }),
   )
+}
+
+export function applyColorRemaps(
+  grid: MappedGrid,
+  remaps: Array<{ fromId: string; toId: string }>,
+  palette: { id: string; hex: string }[],
+): MappedGrid {
+  if (!remaps.length) return grid
+  const byId = new Map(palette.map((entry) => [entry.id, entry]))
+  let next = grid
+  for (const { fromId, toId } of remaps) {
+    const target = byId.get(toId)
+    if (!target || fromId === toId) continue
+    next = replaceColorInGrid(next, fromId, target.id, target.hex)
+  }
+  return next
 }

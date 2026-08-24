@@ -1,6 +1,6 @@
 import type { MappedGrid } from '@wangdandan810012/bead-core'
 import { getPlatform } from '../platform/context.js'
-import type { ProjectParams } from '../types/app.js'
+import type { ColorRemap, ProjectParams } from '../types/app.js'
 
 const SHARE_PREFIX = 'pindou-project-v1:'
 
@@ -10,6 +10,7 @@ export interface ProjectSharePayload {
   params: ProjectParams
   grid: MappedGrid
   excludedPaletteIds: string[]
+  colorRemaps?: ColorRemap[]
   completedCells: string[]
 }
 

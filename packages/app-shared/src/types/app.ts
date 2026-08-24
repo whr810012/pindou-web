@@ -32,12 +32,20 @@ export interface ProjectParams {
   mode: PixelationMode
   mergeThreshold: number
   maxColors: number
+  beadStyle?: 'square' | 'tube'
   palettePresetId: string
   brand: BrandSystem
   imageAdjust: ImageAdjust
   photoOptimize: PhotoOptimize
   /** 原图平铺模式：不预处理、不区域合并 */
   flatTile?: boolean
+  /** 照片模式下去除孤立杂点，可能抹掉细线 */
+  despeckle?: boolean
+}
+
+export interface ColorRemap {
+  fromId: string
+  toId: string
 }
 
 export interface SavedProject {
@@ -46,9 +54,12 @@ export interface SavedProject {
   updatedAt: number
   thumbnail?: string
   sourcePreview?: string
+  /** 原图像素已写入 IndexedDB，打开后可按原图重新调格 */
+  hasOriginal?: boolean
   params: ProjectParams
   grid: import('@wangdandan810012/bead-core').MappedGrid
   excludedPaletteIds: string[]
+  colorRemaps?: ColorRemap[]
   completedCells: string[]
 }
 
@@ -96,11 +107,13 @@ export const DEFAULT_PARAMS: ProjectParams = {
   mode: 'average',
   mergeThreshold: 0,
   maxColors: 0,
+  beadStyle: 'square',
   palettePresetId: 'pindou-full',
   brand: 'MARD',
   imageAdjust: { ...DEFAULT_IMAGE_ADJUST },
   photoOptimize: { ...DEFAULT_PHOTO_OPTIMIZE },
   flatTile: false,
+  despeckle: false,
 }
 
 export const BRAND_OPTIONS: Array<{ label: string; value: BrandSystem }> = [

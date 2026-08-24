@@ -390,3 +390,28 @@
     display: block;
   }
 }
+
+.craft-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: $pindou-radius-pill;
+  background: rgba($pindou-primary, 0.08);
+  border: 1px solid rgba($pindou-primary, 0.12);
+  color: $pindou-primary;
+  font-size: $pindou-font-xs;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.craft-tabs--wrap {
+  flex-wrap: wrap;
+
+  .craft-tab {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+

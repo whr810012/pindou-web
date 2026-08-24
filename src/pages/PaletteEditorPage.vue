@@ -220,12 +220,12 @@ function pickImportFile() {
 
     <div class="card palette-panel">
       <span class="craft-label">色板列表</span>
-      <div scroll-x class="palette-tabs craft-scroll-tabs">
+      <div class="craft-tabs craft-tabs--wrap craft-scroll-tabs">
         <button
           v-for="palette in paletteStore.customPalettes"
           :key="palette.id"
           type="button"
-          class="palette-tab"
+          class="craft-tab"
           :class="{ active: palette.id === activeId }"
           @click="switchPalette(palette.id)"
         >
@@ -239,13 +239,9 @@ function pickImportFile() {
         <PButton size="small" plain text="分享" @click="shareVisible = true" />
         <PButton size="small" type="primary" text="应用到项目" @click="applyPalette" />
       </div>
-    </div>
-
-    <div class="card palette-panel">
-      <span class="craft-label">色板名称</span>
       <div class="name-row">
         <input v-model="paletteName" class="craft-input" placeholder="色板名称" />
-        <PButton size="small" plain text="保存" @click="renamePalette" />
+        <PButton size="small" plain text="保存名称" @click="renamePalette" />
       </div>
     </div>
 
@@ -269,9 +265,6 @@ function pickImportFile() {
           />
         </div>
       </div>
-    </div>
-
-    <div class="card palette-panel">
       <div class="list-head">
         <span class="craft-label list-head__label">色号列表 · {{ entries.length }} 色</span>
         <div class="list-head__actions">
@@ -444,6 +437,7 @@ function pickImportFile() {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin-top: 16px;
   margin-bottom: 12px;
 
   @media (min-width: 560px) {

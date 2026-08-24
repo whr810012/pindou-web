@@ -55,7 +55,7 @@ const hintText = computed(() => {
     return '本地 Mock 已开启：将用 Canvas 滤镜模拟 AI 效果，无需 API Key'
   }
   if (!AI_PREPROCESS_ENABLED) {
-    return '请配置 VITE_AI_PREPROCESS_URL 或使用生产部署（Netlify Functions）'
+    return '请配置 VITE_AI_PREPROCESS_URL，或使用生产环境的 Cloudflare Pages Functions'
   }
   if (!apiKeyDraft.value.trim()) {
     return '图像生成大模型：粘贴 AccessKey.txt（AK/SK）。方舟用户可粘贴 Ark API Key 单行'

@@ -1,12 +1,7 @@
 <script setup lang="ts">
-import PButton from '@/components/ui/PButton.vue'
 import PDrawer from '@/components/ui/PDrawer.vue'
 import PTag from '@/components/ui/PTag.vue'
-import PCell from '@/components/ui/PCell.vue'
-import PSwitch from '@/components/ui/PSwitch.vue'
-import PNumberBox from '@/components/ui/PNumberBox.vue'
-import PLineProgress from '@/components/ui/PLineProgress.vue'
-import { showToast, showModal, showActionSheet, setClipboardData, getSystemInfoSync, scanCode, chooseMessageFile, getFileSystemManager, request } from '@/utils/platform-ui'
+import { getSystemInfoSync } from '@/utils/platform-ui'
 import { computed, ref, watch } from 'vue'
 import type { MappedGrid } from '@wangdandan810012/bead-core'
 import BeadCanvas from '@/components/BeadCanvas.vue'
@@ -16,6 +11,7 @@ const props = defineProps<{
   show: boolean
   sourceSrc: string
   grid: MappedGrid | null
+  beadStyle?: 'square' | 'tube'
   codeLookup?: (id: string) => string
 }>()
 
@@ -76,7 +72,7 @@ const embeddedCellSize = computed(() => {
 function refreshPatternImage() {
   if (!props.grid) return
   const { width, height } = viewportSize.value
-  const url = renderGridFitBox(props.grid, width, height, mode.value === 'pattern')
+  const url = renderGridFitBox(props.grid, width, height, mode.value === 'pattern', props.beadStyle)
   if (url) {
     patternSrc.value = url
     useCanvasPattern.value = false
@@ -152,7 +148,7 @@ function onSplitInput(e: Event) {
 }
 
 watch(
-  () => [props.show, props.grid, mode.value] as const,
+  () => [props.show, props.grid, props.beadStyle, mode.value] as const,
   () => {
     if (!props.show || !props.grid) return
     refreshPatternImage()
@@ -226,6 +222,7 @@ watch(
               :grid="grid"
               :cell-size="embeddedCellSize"
               :show-grid="mode === 'pattern'"
+              :bead-style="beadStyle"
               :code-lookup="codeLookup"
             />
           </div>

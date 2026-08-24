@@ -11,6 +11,9 @@ import {
   processCurrentProject,
 } from '@/utils/pipeline'
 import { createSourcePreview } from '@/utils/thumbnail'
+import { usePageSeo } from '@/utils/seo'
+
+usePageSeo('pixelText')
 
 const router = useRouter()
 const paletteStore = usePaletteStore()

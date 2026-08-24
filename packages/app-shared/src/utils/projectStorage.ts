@@ -38,9 +38,11 @@ export function normalizeSavedProject(project: SavedProject): SavedProject {
     ...project,
     grid: cloneGrid(project.grid),
     excludedPaletteIds: [...project.excludedPaletteIds],
+    colorRemaps: [...(project.colorRemaps ?? [])],
     completedCells: [...(project.completedCells ?? [])],
     thumbnail,
     sourcePreview,
+    hasOriginal: project.hasOriginal,
   }
 }
 
@@ -101,6 +103,7 @@ export const ProjectStorage = {
       updatedAt: Date.now(),
       grid: cloneGrid(source.grid),
       excludedPaletteIds: [...source.excludedPaletteIds],
+      colorRemaps: [...(source.colorRemaps ?? [])],
       completedCells: [...(source.completedCells ?? [])],
     }
     this.save(copy)
@@ -111,6 +114,14 @@ export const ProjectStorage = {
     const item = readAll().find((p) => p.id === id)
     if (!item) return
     item.name = name
+    item.updatedAt = Date.now()
+    this.save(item)
+  },
+
+  updateCompletedCells(id: string, completedCells: string[]) {
+    const item = readAll().find((p) => p.id === id)
+    if (!item) return
+    item.completedCells = [...completedCells]
     item.updatedAt = Date.now()
     this.save(item)
   },

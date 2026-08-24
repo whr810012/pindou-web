@@ -33,6 +33,7 @@ function copyShareCode() {
   setClipboardData({
     data: shareCode.value,
     success: () => showToast({ title: '已复制分享码', icon: 'success' }),
+    fail: () => showToast({ title: '复制失败，请手动复制分享码', icon: 'none' }),
   })
 }
 

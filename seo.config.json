@@ -47,11 +47,6 @@
       "path": "/bead-core",
       "changefreq": "monthly",
       "priority": "0.82"
-    },
-    {
-      "path": "/text",
-      "changefreq": "monthly",
-      "priority": "0.7"
     }
   ],
   "galleryLandingPrefix": "/gallery",
@@ -74,7 +69,7 @@
     },
     {
       "q": "如何导出带色号的拼豆图纸？",
-      "a": "在工作台生成图纸后，可导出带色号的高清 PNG、采购清单，H5/App 端还支持 PDF 图纸导出。"
+      "a": "在工作台生成图纸后，可导出带色号的高清 PNG、采购清单和 PDF 图纸。"
     },
     {
       "q": "拼豆图纸生成器免费吗？",

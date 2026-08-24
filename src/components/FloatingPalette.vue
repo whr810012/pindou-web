@@ -91,10 +91,11 @@ const selectedCode = computed(() => props.codeLookup(props.selectedId))
 
 <style scoped lang="scss">
 .floating-palette {
-  background: rgba(255, 255, 255, 0.97);
-  border-radius: 12px;
-  padding: 8px 10px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.98);
+  border-radius: $pindou-radius-md;
+  padding: 10px 12px;
+  border: 1px solid rgba($pindou-primary, 0.12);
+  box-shadow: $pindou-shadow-md;
 }
 
 .floating-palette--replace {
@@ -127,15 +128,16 @@ const selectedCode = computed(() => props.codeLookup(props.selectedId))
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .current-swatch {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   border: 2px solid rgba(0, 0, 0, 0.08);
   flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
 }
 
 .current-meta {
@@ -150,19 +152,25 @@ const selectedCode = computed(() => props.codeLookup(props.selectedId))
 
 .current-code {
   display: block;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .search {
   flex: 1;
   min-width: 0;
-  height: 32px;
+  height: 36px;
   padding: 0 10px;
   border: 1px solid $pindou-border-light;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: $pindou-font-sm;
-  background: $pindou-bg-muted;
+  background: linear-gradient(180deg, #fff 0%, $pindou-bg-subtle 100%);
+
+  &:focus {
+    outline: none;
+    border-color: rgba($pindou-primary, 0.35);
+    box-shadow: 0 0 0 3px rgba($pindou-primary, 0.08);
+  }
 }
 
 .row {
@@ -171,16 +179,17 @@ const selectedCode = computed(() => props.codeLookup(props.selectedId))
 
 .chip {
   display: inline-flex;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   margin-right: 6px;
-  border-radius: 8px;
+  border-radius: 10px;
   align-items: center;
   justify-content: center;
   border: 2px solid transparent;
   cursor: pointer;
   padding: 0;
   vertical-align: top;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
 .chip.active {

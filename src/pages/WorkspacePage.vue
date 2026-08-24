@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import PButton from '@/components/ui/PButton.vue'
-import { showToast, showModal, showActionSheet, getSystemInfoSync, setClipboardData } from '@/utils/platform-ui'
+import { showActionSheet, showToast, showModal, getSystemInfoSync, setClipboardData } from '@/utils/platform-ui'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { usePageSeo } from '@/utils/seo'
 import AiPreprocessSheet from '@/components/AiPreprocessSheet.vue'
 import ImportModeSheet from '@/components/ImportModeSheet.vue'
 import BeadCanvas from '@/components/BeadCanvas.vue'
 import ColorPanel from '@/components/ColorPanel.vue'
+import ColorRemapSheet from '@/components/ColorRemapSheet.vue'
 import CompareSheet from '@/components/CompareSheet.vue'
 import ExportSheet from '@/components/ExportSheet.vue'
 import ImageCropperModal from '@/components/ImageCropperModal.vue'
@@ -16,13 +17,12 @@ import SettingsDrawer from '@/components/SettingsDrawer.vue'
 import XhsImportSheet from '@/components/XhsImportSheet.vue'
 import WorkspaceParamStrip from '@/components/WorkspaceParamStrip.vue'
 import WorkspaceUploadZone from '@/components/WorkspaceUploadZone.vue'
-import WorkspaceWorkflowGuide from '@/components/WorkspaceWorkflowGuide.vue'
 import TemplatePickerSheet from '@/components/TemplatePickerSheet.vue'
 import { useFocusStore } from '@/stores/focus'
 import { usePaletteStore } from '@/stores/palette'
 import { useProjectStore } from '@/stores/project'
-import { type ExportSettings } from '@/types/app'
-import { trimGrid } from '@wangdandan810012/bead-core'
+import { DEFAULT_EXPORT_SETTINGS, type ExportSettings } from '@/types/app'
+import { findClosestPaletteEntry, hexToRgb, trimGrid, type ColorStat } from '@wangdandan810012/bead-core'
 import { encodeProjectShare } from '@/utils/projectShare'
 import { debounce } from '@/utils/debounce'
 import {
@@ -33,8 +33,10 @@ import {
   loadImageToProject,
   pickImage,
   processCurrentProject,
+  replaceColorInGrid,
 } from '@/utils/pipeline'
 import type { PrepImageMeta } from '@pindou/app-shared/utils/suggestParams'
+import { getPlatform, suggestImportMode, resolveImportMode, planMinorColorMerges, applyColorRemaps, type ImportMode, type ImportModeGroup, type ImportModeSuggestion } from '@pindou/app-shared'
 import {
   buildColorStats,
   downloadBlobH5,
@@ -46,6 +48,7 @@ import {
   renderStatsCanvas,
 } from '@/utils/export'
 import { ProjectStorage, createProjectId } from '@/utils/projectStorage'
+import { SourceImageStore } from '@/utils/sourceImageStore'
 import { loadImageFromFile, pickImageFileFromClipboard } from '@/utils/pickImage'
 import { createSourcePreview, gridMeta, renderGridThumbnail } from '@/utils/thumbnail'
 import { createBeadPrepImage } from '@/utils/beadPrepImage'
@@ -308,23 +311,25 @@ const exportVisible = ref(false)
 const settingsVisible = ref(false)
 const cropperVisible = ref(false)
 const importModeVisible = ref(false)
+const recommendedImportGroup = ref<ImportModeGroup>('direct')
+const recommendedImportReason = ref('')
+const importSuggestion = ref<ImportModeSuggestion | null>(null)
+const analyzingImport = ref(false)
 const saveVisible = ref(false)
 const saveLoading = ref(false)
 const compareVisible = ref(false)
 const aiVisible = ref(false)
 const templateVisible = ref(false)
 const xhsVisible = ref(false)
-const tipsExpanded = ref(false)
+const remapVisible = ref(false)
+const remapSource = ref<ColorStat | null>(null)
 const pendingImagePath = ref('')
 const dragOver = ref(false)
 const dragDepth = ref(0)
+const forcePickImportMode = ref(false)
 
-const SAMPLE_IMAGES = [
-  { label: '小猫', path: assetUrl('/static/gallery/demo-cat.svg') },
-  { label: '花朵', path: assetUrl('/static/gallery/demo-flower.svg') },
-  { label: '风景', path: assetUrl('/static/gallery/demo-landscape.svg') },
-  { label: '头像', path: assetUrl('/static/gallery/demo-icon.svg') },
-]
+const IMPORT_MODE_KEY = 'pindou.import.mode'
+const EXPORT_SETTINGS_KEY = 'pindou.export.settings'
 
 const hasSource = computed(() => !!project.sourcePixels || !!project.sourcePreview)
 const hasGrid = computed(() => project.hasGrid)
@@ -346,11 +351,13 @@ function copyProjectShareCode() {
       params: { ...project.params },
       grid: project.grid,
       excludedPaletteIds: [...project.excludedPaletteIds],
+      colorRemaps: [...project.colorRemaps],
       completedCells: focus.exportCompleted(),
     })
     setClipboardData({
       data: code,
       success: () => showToast({ title: '已复制分享码', icon: 'success' }),
+      fail: () => showToast({ title: '复制失败，请手动复制分享码', icon: 'none' }),
     })
   } catch (error) {
     showToast({
@@ -439,7 +446,7 @@ onMounted(async () => {
   await paletteStore.loadPalettes()
   paletteStore.setPreset(project.params.palettePresetId)
   if (project.grid && !project.sourcePixels) {
-    await ensureSourceForReprocess()
+    await hydrateSourceFromStorage(false)
   }
   await nextTick()
   startPreviewWidthObserve()
@@ -473,7 +480,9 @@ async function startPickImage() {
     pendingImagePath.value = path
     cropperVisible.value = true
   } catch (error) {
-    console.error(error)
+    const message = error instanceof Error ? error.message : '选图失败'
+    if (/未选择|cancel|AbortError/i.test(message)) return
+    showToast({ title: message, icon: 'none' })
   }
 }
 
@@ -543,10 +552,6 @@ function onTemplatePick(path: string) {
   openImagePath(path)
 }
 
-function trySample(path: string) {
-  openImagePath(path)
-}
-
 function onPickImage() {
   startPickImage()
 }
@@ -571,7 +576,9 @@ async function onAiPick() {
     pendingImagePath.value = path
     aiVisible.value = true
   } catch (error) {
-    console.error(error)
+    const message = error instanceof Error ? error.message : '选图失败'
+    if (/未选择|cancel|AbortError/i.test(message)) return
+    showToast({ title: message, icon: 'none' })
   }
 }
 
@@ -592,9 +599,147 @@ function onTrimGrid() {
   showToast({ title: '已自动裁边', icon: 'success' })
 }
 
+function rememberImportMode(group: ImportModeGroup) {
+  try {
+    localStorage.setItem(IMPORT_MODE_KEY, group)
+  } catch {
+    /* ignore quota */
+  }
+}
+
+function loadExportSettings(): ExportSettings | null {
+  try {
+    const raw = localStorage.getItem(EXPORT_SETTINGS_KEY)
+    if (!raw) return null
+    return { ...DEFAULT_EXPORT_SETTINGS, ...JSON.parse(raw) }
+  } catch {
+    return null
+  }
+}
+
+function rememberExportSettings(settings: ExportSettings) {
+  try {
+    localStorage.setItem(EXPORT_SETTINGS_KEY, JSON.stringify(settings))
+  } catch {
+    /* ignore quota */
+  }
+}
+
+function onMoreAi() {
+  void onAiPick()
+}
+
+function onMoreTemplate() {
+  templateVisible.value = true
+}
+
+function onMoreXhs() {
+  xhsVisible.value = true
+}
+
+function onMoreTrim() {
+  onTrimGrid()
+}
+
+function onMoreCompare() {
+  compareVisible.value = true
+}
+
+function onMorePreview3d() {
+  goPreview3d()
+}
+
+function onMoreImportMode() {
+  forcePickImportMode.value = true
+  importModeVisible.value = true
+}
+
+function onImportModeClose() {
+  importModeVisible.value = false
+  forcePickImportMode.value = false
+}
+
+function onMoreExportOptions() {
+  exportVisible.value = true
+}
+
+function openMoreActions() {
+  showActionSheet({
+    itemList: ['AI 预处理', '素材库', '小红书', '裁边', '对比原图', '3D 预览', '导入方式', '导出选项'],
+    success: ({ tapIndex }) => {
+      switch (tapIndex) {
+        case 0:
+          void onMoreAi()
+          break
+        case 1:
+          onMoreTemplate()
+          break
+        case 2:
+          onMoreXhs()
+          break
+        case 3:
+          onMoreTrim()
+          break
+        case 4:
+          onMoreCompare()
+          break
+        case 5:
+          onMorePreview3d()
+          break
+        case 6:
+          onMoreImportMode()
+          break
+        case 7:
+          onMoreExportOptions()
+          break
+        default:
+          break
+      }
+    },
+  })
+}
+
+function onDockExport() {
+  if (!hasGrid.value) return
+  const last = loadExportSettings()
+  if (last) {
+    void handleExport(last)
+    return
+  }
+  exportVisible.value = true
+}
+
+function onCropSkip() {
+  const path = pendingImagePath.value
+  if (!path) {
+    cropperVisible.value = false
+    return
+  }
+  void onCropConfirm(path)
+}
+
 async function onCropConfirm(path: string) {
+  const originalPath = pendingImagePath.value
   cropperVisible.value = false
   pendingImagePath.value = path
+  analyzingImport.value = true
+  recommendedImportReason.value = ''
+  try {
+    const analyzePath = originalPath || path
+    const loaded = await getPlatform().imageLoader.loadFromPath(analyzePath)
+    const suggestion = suggestImportMode(loaded.width, loaded.height, loaded.pixels)
+    importSuggestion.value = suggestion
+    recommendedImportGroup.value = suggestion.group
+    recommendedImportReason.value = suggestion.reason
+  } catch {
+    importSuggestion.value = null
+    recommendedImportGroup.value = 'direct'
+    recommendedImportReason.value = '无法识别图片类型。拼豆原图或追求还原度请直接生成，其他图请先简化。'
+  } finally {
+    analyzingImport.value = false
+  }
+
+  forcePickImportMode.value = false
   importModeVisible.value = true
 }
 
@@ -649,11 +794,28 @@ async function finalizeImportedImage(
   }
 }
 
-async function onImportModeChoose(mode: 'direct' | 'bead-prep' | 'pixel-art' | 'flat-tile') {
+async function onImportModeChoose(group: ImportModeGroup) {
   importModeVisible.value = false
+  rememberImportMode(group)
   const path = pendingImagePath.value
-  if (!path) return
+  if (!path) {
+    showToast({ title: '已记住，下次导入将使用该方式', icon: 'success' })
+    return
+  }
 
+  const fallback: ImportModeSuggestion = {
+    mode: group === 'direct' ? 'direct' : 'bead-prep',
+    group,
+    directMode: 'direct',
+    simplifyMode: 'bead-prep',
+    kind: group === 'direct' ? 'cartoon' : 'photo',
+    reason: '',
+  }
+  const mode = resolveImportMode(group, importSuggestion.value ?? fallback)
+  await runConcreteImportMode(mode, path)
+}
+
+async function runConcreteImportMode(mode: ImportMode, path: string) {
   if (mode === 'direct') {
     await finalizeImportedImage(path)
     return
@@ -713,11 +875,26 @@ async function onImportModeChoose(mode: 'direct' | 'bead-prep' | 'pixel-art' | '
   }
 }
 
-async function ensureSourceForReprocess(): Promise<boolean> {
+async function hydrateSourceFromStorage(warnIfPreview = false): Promise<boolean> {
   if (project.sourcePixels) return true
+  if (project.savedProjectId) {
+    const original = await SourceImageStore.get(project.savedProjectId)
+    if (original) {
+      project.hydrateSourcePixels(original.width, original.height, original.pixels)
+      return true
+    }
+  }
   const path = project.sourcePreview || project.sourcePath
   if (!path) return false
-  return hydrateProjectSourceFromPath(path)
+  const ok = await hydrateProjectSourceFromPath(path)
+  if (ok && warnIfPreview) {
+    showToast({ title: '未找到原图，已用预览图重新生成，清晰度可能下降', icon: 'none' })
+  }
+  return ok
+}
+
+async function ensureSourceForReprocess(): Promise<boolean> {
+  return hydrateSourceFromStorage(true)
 }
 
 async function reprocess() {
@@ -736,25 +913,30 @@ async function reprocess() {
     await nextTick()
     paletteStore.setPreset(project.params.palettePresetId)
     await processCurrentProject()
+  } catch (error) {
+    showToast({
+      title: error instanceof Error ? error.message : '生成失败，请稍后重试',
+      icon: 'none',
+    })
+    console.error(error)
   } finally {
     processing.value = false
   }
 }
 
-function onParamUpdate(params: Partial<typeof project.params>) {
-  project.setParams(params)
-  if (params.palettePresetId) paletteStore.setPreset(params.palettePresetId)
-  debouncedReprocess()
-}
-
 function onQuickParamUpdate(params: Partial<typeof project.params>) {
   project.setParams(params)
   if (params.palettePresetId) paletteStore.setPreset(params.palettePresetId)
+  if (Object.keys(params).length === 1 && 'beadStyle' in params) return
   debouncedQuickReprocess()
 }
 
-function onBrandChange(brand: typeof paletteStore.brand) {
-  paletteStore.setBrand(brand)
+function onSettingsConfirm(payload: { params: typeof project.params; brand: typeof paletteStore.brand }) {
+  settingsVisible.value = false
+  project.setParams(payload.params)
+  paletteStore.setBrand(payload.brand)
+  paletteStore.setPreset(payload.params.palettePresetId)
+  reprocess()
 }
 
 function onApplyPreset(preset: import('@/types/app').ParamPreset) {
@@ -764,9 +946,77 @@ function onApplyPreset(preset: import('@/types/app').ParamPreset) {
   reprocess()
 }
 
-async function toggleExcluded(id: string) {
-  project.toggleExcluded(id)
-  await reprocess()
+function openColorRemap(paletteId: string) {
+  const source = stats.value.find((item) => item.paletteId === paletteId)
+  if (!source) return
+  remapSource.value = source
+  remapVisible.value = true
+}
+
+function closeColorRemap() {
+  remapVisible.value = false
+  remapSource.value = null
+}
+
+function applyColorRemap(fromId: string, toId: string, toHex: string, toastTitle: string) {
+  if (!project.grid) return
+  project.setColorRemap(fromId, toId)
+  project.setGrid(replaceColorInGrid(project.grid, fromId, toId, toHex))
+  showToast({ title: toastTitle, icon: 'success' })
+  closeColorRemap()
+}
+
+function onRemapReplace(toId: string, toHex: string) {
+  const source = remapSource.value
+  if (!source) return
+  applyColorRemap(
+    source.paletteId,
+    toId,
+    toHex,
+    `已换成 ${paletteStore.getDisplayCode(toId)}`,
+  )
+}
+
+function onListReplace(fromId: string, toId: string, toHex: string) {
+  applyColorRemap(fromId, toId, toHex, `已换成 ${paletteStore.getDisplayCode(toId)}`)
+}
+
+function onMergeMinors(maxCount: number) {
+  if (!project.grid) return
+  const plans = planMinorColorMerges(stats.value, maxCount)
+  if (!plans.length) {
+    showToast({ title: '没有可合并的零散色', icon: 'none' })
+    return
+  }
+  project.setColorRemaps(plans)
+  const targets = [...new Map(plans.map((item) => [item.toId, { id: item.toId, hex: item.toHex }])).values()]
+  project.setGrid(applyColorRemaps(project.grid, plans, targets))
+  showToast({ title: `已将 ${plans.length} 色并入相近主色`, icon: 'success' })
+}
+
+function onRemapRemove(paletteId?: string) {
+  const fromId = paletteId || remapSource.value?.paletteId
+  const source = stats.value.find((item) => item.paletteId === fromId) ?? remapSource.value
+  if (!source) return
+  const remaining = stats.value.filter((item) => item.paletteId !== source.paletteId)
+  if (!remaining.length) {
+    showToast({ title: '至少保留一种颜色', icon: 'none' })
+    return
+  }
+  const remainingIds = new Set(remaining.map((item) => item.paletteId))
+  const targets = paletteStore.activeEntries.filter((entry) => remainingIds.has(entry.id))
+  const rgb = hexToRgb(source.hex)
+  if (!rgb || !targets.length) {
+    showToast({ title: '找不到可替换的颜色', icon: 'none' })
+    return
+  }
+  const closest = findClosestPaletteEntry(rgb, targets)
+  applyColorRemap(
+    source.paletteId,
+    closest.id,
+    closest.hex,
+    `已并到 ${paletteStore.getDisplayCode(closest.id)}`,
+  )
 }
 
 async function restoreAll() {
@@ -800,16 +1050,34 @@ async function confirmSave(name: string) {
   try {
     const wasUpdate = !!project.savedProjectId
     const id = project.savedProjectId ?? createProjectId()
-    const thumbnail = await renderGridThumbnail(project.grid)
+    const thumbnail = await renderGridThumbnail(project.grid, 96, project.params.beadStyle)
+    let hasOriginal = false
+    let originalWarning = ''
+    if (project.sourcePixels) {
+      try {
+        await SourceImageStore.put(
+          id,
+          project.sourceWidth,
+          project.sourceHeight,
+          project.sourcePixels,
+        )
+        hasOriginal = true
+      } catch (error) {
+        console.error(error)
+        originalWarning = '图纸已保存，但原图未写入本机，之后调格数可能变糊'
+      }
+    }
     const saved = {
       id,
       name,
       updatedAt: Date.now(),
       thumbnail: thumbnail || undefined,
       sourcePreview: project.sourcePreview || undefined,
+      hasOriginal,
       params: { ...project.params },
       grid: project.grid,
       excludedPaletteIds: [...project.excludedPaletteIds],
+      colorRemaps: [...project.colorRemaps],
       completedCells: focus.exportCompleted(),
     }
     ProjectStorage.save(saved)
@@ -817,8 +1085,10 @@ async function confirmSave(name: string) {
     project.savedProjectId = id
     project.dirty = false
     saveVisible.value = false
-    showToast({ title: wasUpdate ? '已更新，正在打开项目列表' : '已保存，正在打开项目列表', icon: 'success' })
-    router.push('/projects')
+    showToast({
+      title: originalWarning || (wasUpdate ? '已更新' : '已保存，可在「项目」里查看'),
+      icon: originalWarning ? 'none' : 'success',
+    })
   } catch (error) {
     showToast({
       title: error instanceof Error ? error.message : '保存失败',
@@ -832,39 +1102,55 @@ async function confirmSave(name: string) {
 async function handleExport(settings: ExportSettings) {
   if (!project.grid) return
   exportVisible.value = false
+  rememberExportSettings(settings)
   const codeLookup = (id: string) => paletteStore.getDisplayCode(id)
-  const csv = exportStatsCsv(stats.value)
+  try {
+    const csv = exportStatsCsv(stats.value)
 
-  
-  if (settings.format === 'pdf') {
-    const pdf = await exportPatternPdf(project.grid, settings, codeLookup, project.projectName, stats.value)
-    if (pdf) downloadBlobH5('pindou-pattern.pdf', pdf)
-    showToast({ title: 'PDF 已导出', icon: 'success' })
-    return
-  }
+    if (settings.format === 'pdf') {
+      const pdf = await exportPatternPdf(
+        project.grid,
+        settings,
+        codeLookup,
+        project.projectName,
+        stats.value,
+        project.params.beadStyle,
+      )
+      if (!pdf) throw new Error('PDF 生成失败')
+      downloadBlobH5('pindou-pattern.pdf', pdf)
+      showToast({ title: 'PDF 已导出', icon: 'success' })
+      return
+    }
 
-  const pattern = await renderPatternCanvas(project.grid, settings, codeLookup)
-  if (settings.format === 'png' || settings.format === 'all') {
-    downloadDataUrlH5('pindou-pattern.png', pattern)
+    const pattern = await renderPatternCanvas(project.grid, settings, codeLookup, project.params.beadStyle)
+    if (settings.format === 'png' || settings.format === 'all') {
+      downloadDataUrlH5('pindou-pattern.png', pattern)
+    }
+    if (settings.format === 'all') {
+      const statImage = await renderStatsCanvas(stats.value)
+      if (statImage) downloadDataUrlH5('pindou-stats.png', statImage)
+      downloadTextH5('pindou-stats.csv', csv, 'text/csv')
+    }
+    showToast({ title: '导出完成', icon: 'success' })
+  } catch (error) {
+    console.error(error)
+    showToast({
+      title: error instanceof Error ? error.message : '导出失败，请稍后重试',
+      icon: 'none',
+    })
   }
-  if (settings.format === 'all') {
-    const statImage = await renderStatsCanvas(stats.value)
-    if (statImage) downloadDataUrlH5('pindou-stats.png', statImage)
-    downloadTextH5('pindou-stats.csv', csv, 'text/csv')
-  }
-  showToast({ title: '导出完成', icon: 'success' })
 }
 </script>
 
 <template>
-  <div class="page page--dock page--workspace">
+  <div class="page page--workspace" :class="{ 'page--dock': hasGrid }">
     <!-- 项目信息 -->
     <section
       v-if="hasGrid || project.projectName !== '未命名项目'"
       class="workspace-hero card"
     >
       <div class="workspace-hero__media">
-        <img v-if="compareSource" class="workspace-hero__thumb" :src="compareSource" alt="" />
+        <img v-if="compareSource" class="workspace-hero__thumb" :src="compareSource" alt="原图预览" />
         <div v-else class="workspace-hero__thumb workspace-hero__thumb--empty" aria-hidden="true">◇</div>
       </div>
       <div class="workspace-hero__body">
@@ -875,96 +1161,30 @@ async function handleExport(settings: ExportSettings) {
             class="badge"
             :class="project.dirty ? 'badge--warn' : 'badge--ok'"
           >{{ statusText }}</span>
-          <button
-            v-if="hasGrid"
-            type="button"
-            class="hero-save-btn"
-            @click="openSave"
-          >
-            保存
-          </button>
         </div>
         <div v-if="gridInfo" class="workspace-hero__chips">
-          <span class="stat-chip">{{ gridInfo.cols }}×{{ gridInfo.rows }}</span>
-          <span class="stat-chip">{{ gridInfo.colorCount }} 色</span>
-          <span class="stat-chip">{{ gridInfo.beads }} 豆</span>
+          <span class="craft-meta-chip">{{ gridInfo.cols }}×{{ gridInfo.rows }}</span>
+          <span class="craft-meta-chip">{{ gridInfo.colorCount }} 色</span>
+          <span class="craft-meta-chip">{{ gridInfo.beads }} 豆</span>
         </div>
         <span v-else class="workspace-hero__meta">等待生成图纸</span>
       </div>
     </section>
 
-    <!-- 使用引导 -->
-    <WorkspaceWorkflowGuide
-      :has-grid="hasGrid"
-      @pick-image="onPickImage"
-      @go-editor="goEditor"
-      @open-settings="settingsVisible = true"
-    />
-
     <!-- 工具栏 -->
-    <section class="workspace-toolbar card">
+    <section v-if="hasGrid" class="workspace-toolbar card">
       <div class="workspace-toolbar__scroll">
         <div class="toolbar-group">
-          <button
-            type="button"
-            class="action-chip"
-            :class="{ 'action-chip--primary': !hasGrid }"
-            @click="hasGrid ? onReplaceImage() : onPickImage()"
-          >
-            <span class="action-chip__icon" aria-hidden="true">{{ hasGrid ? '↻' : '↑' }}</span>
-            <span>{{ hasGrid ? '换图' : '上传' }}</span>
-          </button>
-          <button type="button" class="action-chip" @click="onAiPick">
-            <span class="action-chip__icon" aria-hidden="true">✦</span>
-            <span>AI</span>
-          </button>
-          <button type="button" class="action-chip" @click="templateVisible = true">
-            <span class="action-chip__icon" aria-hidden="true">▦</span>
-            <span>素材</span>
-          </button>
-          <button type="button" class="action-chip" @click="xhsVisible = true">
-            <span class="action-chip__icon" aria-hidden="true">红</span>
-            <span>小红书</span>
+          <button type="button" class="action-chip" @click="onReplaceImage()">
+            <span class="action-chip__icon" aria-hidden="true">↻</span>
+            <span>换图</span>
           </button>
         </div>
         <span class="toolbar-divider" aria-hidden="true" />
-        <div class="toolbar-group">
-          <button type="button" class="action-chip" :disabled="!hasGrid" @click="onTrimGrid">
-            <span class="action-chip__icon" aria-hidden="true">✂</span>
-            <span>裁边</span>
-          </button>
-          <button type="button" class="action-chip" :disabled="!hasGrid" @click="compareVisible = true">
-            <span class="action-chip__icon" aria-hidden="true">⇄</span>
-            <span>对比</span>
-          </button>
-          <button type="button" class="action-chip" @click="settingsVisible = true">
-            <span class="action-chip__icon" aria-hidden="true">⚙</span>
-            <span>参数</span>
-          </button>
-        </div>
-        <span class="toolbar-divider" aria-hidden="true" />
-        <div class="toolbar-group">
-          <button type="button" class="action-chip" :disabled="!hasGrid" @click="goPreview3d">
-            <span class="action-chip__icon" aria-hidden="true">3D</span>
-            <span>预览</span>
-          </button>
-          <button
-            type="button"
-            class="action-chip action-chip--save"
-            :disabled="!hasGrid"
-            @click="openSave"
-          >
-            <span class="action-chip__icon" aria-hidden="true">↓</span>
-            <span>保存</span>
-          </button>
-          <button
-            type="button"
-            class="action-chip action-chip--export"
-            :disabled="!hasGrid"
-            @click="exportVisible = true"
-          >
-            <span class="action-chip__icon" aria-hidden="true">⤓</span>
-            <span>导出</span>
+        <div class="toolbar-more">
+          <button type="button" class="action-chip" @click="openMoreActions()">
+            <span>更多</span>
+            <span class="action-chip__caret" aria-hidden="true">▾</span>
           </button>
         </div>
       </div>
@@ -996,7 +1216,7 @@ async function handleExport(settings: ExportSettings) {
       <div v-if="hasGrid" class="preview-head">
         <div>
           <span class="preview-title">图纸预览</span>
-          <p class="preview-hint">拖动平移 · Ctrl+滚轮或双指缩放 · 点击查看色号</p>
+          <p class="preview-hint">拖动平移 · 滚轮或双指缩放</p>
         </div>
         <div class="preview-head__actions">
           <div class="preview-zoom" role="group" aria-label="预览缩放">
@@ -1007,7 +1227,6 @@ async function handleExport(settings: ExportSettings) {
               复位
             </button>
           </div>
-          <button type="button" class="preview-edit" @click="goEditor">精修图纸 ›</button>
         </div>
       </div>
 
@@ -1020,13 +1239,11 @@ async function handleExport(settings: ExportSettings) {
       <WorkspaceUploadZone
         v-else-if="!hasGrid"
         :drag-over="dragOver"
-        :samples="SAMPLE_IMAGES"
         @pick="onPickImage"
         @template="templateVisible = true"
         @ai="onAiPick"
         @xhs="xhsVisible = true"
         @pixel-text="router.push('/text')"
-        @sample="trySample"
       />
 
       <div v-else class="preview-body">
@@ -1050,6 +1267,7 @@ async function handleExport(settings: ExportSettings) {
                 external-scroll
                 :cell-size="previewCellSize"
                 :show-grid="true"
+                :bead-style="project.params.beadStyle"
                 :interactive="!processing"
                 :code-lookup="(id) => paletteStore.getDisplayCode(id)"
               />
@@ -1064,28 +1282,19 @@ async function handleExport(settings: ExportSettings) {
       </div>
     </section>
 
-    <!-- 调优提示（可折叠） -->
-    <section v-if="hasGrid" class="card tips-card">
-      <button type="button" class="tips-head" @click="tipsExpanded = !tipsExpanded">
-        <span class="tips-title">效果调优提示</span>
-        <span class="tips-toggle">{{ tipsExpanded ? '收起' : '展开' }}</span>
-      </button>
-      <div v-if="tipsExpanded" class="tips-body">
-        <span class="tip-line">对比原图找差异，适当提高格数与全色系</span>
-        <span class="tip-line">照片用「真实/平均色」，卡通用「主导色」</span>
-        <span class="tip-line">发糊请提高格数（上限 256）、合并阈值保持 0；重新上传以应用新引擎</span>
-      </div>
-    </section>
-
     <ColorPanel
       v-if="stats.length"
       :stats="stats"
       :excluded-ids="project.excludedPaletteIds"
-      @toggle="toggleExcluded"
+      :remap-count="project.colorRemaps.length"
+      @replace="onListReplace"
+      @remove="onRemapRemove"
+      @pick-other="openColorRemap"
       @restore-all="restoreAll"
+      @merge-minors="onMergeMinors"
     />
 
-    <div class="bottom-dock workspace-dock">
+    <div v-if="hasGrid" class="bottom-dock workspace-dock">
       <PButton
         type="primary"
         size="small"
@@ -1094,7 +1303,7 @@ async function handleExport(settings: ExportSettings) {
         @click="openSave"
       />
       <PButton size="small" text="精修图纸" :disabled="!hasGrid" @click="goEditor" />
-      <PButton size="small" text="导出" :disabled="!hasGrid" @click="exportVisible = true" />
+      <PButton size="small" text="导出" :disabled="!hasGrid" @click="onDockExport" />
       <PButton size="small" text="专心拼豆" :disabled="!hasGrid" @click="goFocus" />
     </div>
 
@@ -1103,8 +1312,7 @@ async function handleExport(settings: ExportSettings) {
       :params="project.params"
       :brand="paletteStore.brand"
       @close="settingsVisible = false"
-      @update="onParamUpdate"
-      @brand-change="onBrandChange"
+      @confirm="onSettingsConfirm"
       @apply-preset="onApplyPreset"
     />
 
@@ -1113,11 +1321,15 @@ async function handleExport(settings: ExportSettings) {
       :image-path="pendingImagePath"
       @close="cropperVisible = false"
       @confirm="onCropConfirm"
+      @skip="onCropSkip"
     />
 
     <ImportModeSheet
       :show="importModeVisible"
-      @close="importModeVisible = false"
+      :recommended-group="recommendedImportGroup"
+      :recommended-reason="recommendedImportReason"
+      :analyzing="analyzingImport"
+      @close="onImportModeClose"
       @choose="onImportModeChoose"
     />
 
@@ -1135,6 +1347,7 @@ async function handleExport(settings: ExportSettings) {
       :show="compareVisible"
       :source-src="compareSource"
       :grid="project.grid"
+      :bead-style="project.params.beadStyle"
       :code-lookup="(id) => paletteStore.getDisplayCode(id)"
       @close="compareVisible = false"
     />
@@ -1160,8 +1373,15 @@ async function handleExport(settings: ExportSettings) {
 
     <ExportSheet :show="exportVisible" @close="exportVisible = false" @confirm="handleExport" />
 
-    
-    
+    <ColorRemapSheet
+      :show="remapVisible"
+      :source="remapSource"
+      :palette="paletteStore.activeEntries"
+      :code-lookup="(id) => paletteStore.getDisplayCode(id)"
+      @close="closeColorRemap"
+      @replace="onRemapReplace"
+    />
+
     <canvas :id="exportCanvasId" type="2d" class="hidden-canvas" />
     
   </div>
@@ -1215,29 +1435,6 @@ async function handleExport(settings: ExportSettings) {
   flex-wrap: wrap;
 }
 
-.hero-save-btn {
-  margin-left: auto;
-  flex-shrink: 0;
-  border: none;
-  border-radius: $pindou-radius-pill;
-  background: $pindou-primary;
-  color: #fff;
-  font-size: $pindou-font-xs;
-  font-weight: 600;
-  padding: 6px 14px;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgba($pindou-primary, 0.28);
-  transition: background 0.15s, transform 0.1s;
-
-  &:hover {
-    background: $pindou-primary-dark;
-  }
-
-  &:active {
-    transform: scale(0.98);
-  }
-}
-
 .workspace-hero__name {
   margin: 0;
   font-family: $pindou-font-display;
@@ -1263,38 +1460,20 @@ async function handleExport(settings: ExportSettings) {
   margin-top: 8px;
 }
 
-.stat-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: $pindou-radius-pill;
-  background: rgba($pindou-primary, 0.08);
-  color: $pindou-primary;
-  font-size: $pindou-font-xs;
-  font-weight: 600;
-}
-
 .workspace-toolbar {
   position: relative;
   padding: 10px $pindou-space-md;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 10px;
-    right: 0;
-    bottom: 10px;
-    width: 28px;
-    pointer-events: none;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95));
-    border-radius: 0 $pindou-radius-md $pindou-radius-md 0;
-  }
 }
 
 .toolbar-group {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.toolbar-more {
+  position: relative;
   flex-shrink: 0;
 }
 
@@ -1332,12 +1511,14 @@ async function handleExport(settings: ExportSettings) {
   font-size: $pindou-font-sm;
   font-weight: 500;
   padding: 8px 14px;
+  min-height: 36px;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s, color 0.15s;
 
   &:hover:not(:disabled) {
     border-color: rgba($pindou-primary, 0.35);
     background: #fff;
+    color: $pindou-text;
   }
 
   &:active:not(:disabled) {
@@ -1360,19 +1541,15 @@ async function handleExport(settings: ExportSettings) {
     }
   }
 
-  &--save {
-    background: rgba($pindou-primary, 0.08);
-    border-color: rgba($pindou-primary, 0.28);
-    color: $pindou-primary;
-    font-weight: 600;
-  }
-
-  &--export {
+  &--open {
+    border-color: rgba($pindou-primary, 0.35);
     background: #fff;
-    border-color: rgba($pindou-primary, 0.2);
-    color: $pindou-text;
-    font-weight: 600;
   }
+}
+
+.action-chip__caret {
+  font-size: 10px;
+  opacity: 0.7;
 }
 
 .action-chip__icon {
@@ -1428,12 +1605,12 @@ async function handleExport(settings: ExportSettings) {
 .preview-frame {
   border-radius: $pindou-radius-sm;
   padding: 10px;
-  background-color: #f4f5f8;
+  background-color: #ece8e1;
   background-image:
-    linear-gradient(45deg, #e8eaef 25%, transparent 25%),
-    linear-gradient(-45deg, #e8eaef 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #e8eaef 75%),
-    linear-gradient(-45deg, transparent 75%, #e8eaef 75%);
+    linear-gradient(45deg, #e0dbd3 25%, transparent 25%),
+    linear-gradient(-45deg, #e0dbd3 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e0dbd3 75%),
+    linear-gradient(-45deg, transparent 75%, #e0dbd3 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
   border: 1px solid $pindou-border-light;
@@ -1529,23 +1706,6 @@ async function handleExport(settings: ExportSettings) {
   }
 }
 
-.preview-edit {
-  flex-shrink: 0;
-  border: none;
-  background: $pindou-primary;
-  color: #fff;
-  font-size: $pindou-font-sm;
-  font-weight: 600;
-  padding: 8px 14px;
-  border-radius: $pindou-radius-pill;
-  cursor: pointer;
-  transition: background 0.15s;
-
-  &:hover {
-    background: $pindou-primary-dark;
-  }
-}
-
 .preview-hint {
   margin: 4px 0 0;
   font-size: $pindou-font-xs;
@@ -1587,56 +1747,6 @@ async function handleExport(settings: ExportSettings) {
 .loading-sub {
   color: $pindou-text-muted;
   font-size: $pindou-font-sm;
-}
-
-.tips-card {
-  padding: 10px $pindou-space-md;
-}
-
-.tips-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  border: none;
-  background: transparent;
-  padding: 4px 0;
-  cursor: pointer;
-  text-align: left;
-}
-
-.tips-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: $pindou-text-secondary;
-}
-
-.tips-toggle {
-  font-size: $pindou-font-sm;
-  color: $pindou-primary;
-}
-
-.tips-body {
-  margin-top: $pindou-space-sm;
-  padding-top: $pindou-space-sm;
-  border-top: 1px solid $pindou-border-light;
-}
-
-.tip-line {
-  display: block;
-  font-size: $pindou-font-sm;
-  color: $pindou-text-muted;
-  line-height: 1.7;
-  padding-left: 12px;
-  position: relative;
-
-  &::before {
-    content: '·';
-    position: absolute;
-    left: 0;
-    color: $pindou-primary;
-    font-weight: 700;
-  }
 }
 
 .workspace-dock {

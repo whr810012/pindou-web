@@ -134,7 +134,7 @@ function cropImageH5(
 
 <template>
   <PDrawer :model-value="show" title="裁剪图片" @update:model-value="(v) => !v && emit('close')">
-    <p class="hint">拖动或双指缩放，调整裁剪区域</p>
+    <p class="hint">拖动或双指缩放调整裁剪区域；点「跳过裁剪」后下次会默认跳过</p>
     <div
       class="viewport"
       @touchstart="onTouchStart"

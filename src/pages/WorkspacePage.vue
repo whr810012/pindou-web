@@ -329,6 +329,7 @@ const dragDepth = ref(0)
 const forcePickImportMode = ref(false)
 
 const IMPORT_MODE_KEY = 'pindou.import.mode'
+const SKIP_CROP_KEY = 'pindou.import.skipCrop'
 const EXPORT_SETTINGS_KEY = 'pindou.export.settings'
 
 const hasSource = computed(() => !!project.sourcePixels || !!project.sourcePreview)
@@ -477,8 +478,7 @@ watch(processing, async (busy) => {
 async function startPickImage() {
   try {
     const path = await pickImage()
-    pendingImagePath.value = path
-    cropperVisible.value = true
+    beginCropFlow(path)
   } catch (error) {
     const message = error instanceof Error ? error.message : '选图失败'
     if (/未选择|cancel|AbortError/i.test(message)) return
@@ -486,9 +486,17 @@ async function startPickImage() {
   }
 }
 
-function openImagePath(path: string) {
+function beginCropFlow(path: string) {
   pendingImagePath.value = path
+  if (loadSkipCrop()) {
+    void proceedAfterImageReady(path)
+    return
+  }
   cropperVisible.value = true
+}
+
+function openImagePath(path: string) {
+  beginCropFlow(path)
 }
 
 function openImageFile(file: File) {
@@ -583,13 +591,11 @@ async function onAiPick() {
 }
 
 async function onAiDone(path: string) {
-  pendingImagePath.value = path
-  cropperVisible.value = true
+  beginCropFlow(path)
 }
 
 async function onXhsSelect(dataUrl: string) {
-  pendingImagePath.value = dataUrl
-  cropperVisible.value = true
+  beginCropFlow(dataUrl)
 }
 
 function onTrimGrid() {
@@ -604,6 +610,32 @@ function rememberImportMode(group: ImportModeGroup) {
     localStorage.setItem(IMPORT_MODE_KEY, group)
   } catch {
     /* ignore quota */
+  }
+}
+
+function loadImportMode(): ImportModeGroup | null {
+  try {
+    const raw = localStorage.getItem(IMPORT_MODE_KEY)
+    if (raw === 'direct' || raw === 'simplify') return raw
+  } catch {
+    /* ignore */
+  }
+  return null
+}
+
+function rememberSkipCrop(skip: boolean) {
+  try {
+    localStorage.setItem(SKIP_CROP_KEY, skip ? '1' : '0')
+  } catch {
+    /* ignore quota */
+  }
+}
+
+function loadSkipCrop(): boolean {
+  try {
+    return localStorage.getItem(SKIP_CROP_KEY) === '1'
+  } catch {
+    return false
   }
 }
 
@@ -663,9 +695,26 @@ function onMoreExportOptions() {
   exportVisible.value = true
 }
 
+function onMoreRestoreCrop() {
+  rememberSkipCrop(false)
+  showToast({ title: '下次导入将打开裁剪', icon: 'success' })
+}
+
 function openMoreActions() {
+  const restoreCrop = loadSkipCrop()
+  const itemList = [
+    'AI 预处理',
+    '素材库',
+    '小红书',
+    '裁边',
+    '对比原图',
+    '3D 预览',
+    '导入方式',
+    '导出选项',
+    ...(restoreCrop ? (['恢复导入裁剪'] as const) : []),
+  ]
   showActionSheet({
-    itemList: ['AI 预处理', '素材库', '小红书', '裁边', '对比原图', '3D 预览', '导入方式', '导出选项'],
+    itemList: [...itemList],
     success: ({ tapIndex }) => {
       switch (tapIndex) {
         case 0:
@@ -692,6 +741,9 @@ function openMoreActions() {
         case 7:
           onMoreExportOptions()
           break
+        case 8:
+          if (restoreCrop) onMoreRestoreCrop()
+          break
         default:
           break
       }
@@ -715,12 +767,19 @@ function onCropSkip() {
     cropperVisible.value = false
     return
   }
-  void onCropConfirm(path)
+  rememberSkipCrop(true)
+  cropperVisible.value = false
+  void proceedAfterImageReady(path)
 }
 
 async function onCropConfirm(path: string) {
-  const originalPath = pendingImagePath.value
+  rememberSkipCrop(false)
   cropperVisible.value = false
+  await proceedAfterImageReady(path)
+}
+
+async function proceedAfterImageReady(path: string) {
+  const originalPath = pendingImagePath.value
   pendingImagePath.value = path
   analyzingImport.value = true
   recommendedImportReason.value = ''
@@ -737,6 +796,13 @@ async function onCropConfirm(path: string) {
     recommendedImportReason.value = '无法识别图片类型。拼豆原图或追求还原度请直接生成，其他图请先简化。'
   } finally {
     analyzingImport.value = false
+  }
+
+  const remembered = loadImportMode()
+  if (!forcePickImportMode.value && remembered) {
+    forcePickImportMode.value = false
+    await applyImportModeGroup(remembered, path)
+    return
   }
 
   forcePickImportMode.value = false
@@ -794,15 +860,8 @@ async function finalizeImportedImage(
   }
 }
 
-async function onImportModeChoose(group: ImportModeGroup) {
-  importModeVisible.value = false
+async function applyImportModeGroup(group: ImportModeGroup, path: string) {
   rememberImportMode(group)
-  const path = pendingImagePath.value
-  if (!path) {
-    showToast({ title: '已记住，下次导入将使用该方式', icon: 'success' })
-    return
-  }
-
   const fallback: ImportModeSuggestion = {
     mode: group === 'direct' ? 'direct' : 'bead-prep',
     group,
@@ -813,6 +872,18 @@ async function onImportModeChoose(group: ImportModeGroup) {
   }
   const mode = resolveImportMode(group, importSuggestion.value ?? fallback)
   await runConcreteImportMode(mode, path)
+}
+
+async function onImportModeChoose(group: ImportModeGroup) {
+  importModeVisible.value = false
+  forcePickImportMode.value = false
+  const path = pendingImagePath.value
+  if (!path) {
+    rememberImportMode(group)
+    showToast({ title: '已记住，下次导入将使用该方式', icon: 'success' })
+    return
+  }
+  await applyImportModeGroup(group, path)
 }
 
 async function runConcreteImportMode(mode: ImportMode, path: string) {

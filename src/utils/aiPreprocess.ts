@@ -1,11 +1,51 @@
 import { compressImageForAi, type CompressImageOptions } from '@/utils/compressImageForAi'
-import { getJimengApiKey, hasJimengApiKey } from '@/utils/aiKeyStorage'
+import { getJimengApiKey, getJimengModel, hasJimengApiKey } from '@/utils/aiKeyStorage'
 import { assetUrl } from '@/utils/assetUrl'
 
 export type AiPreprocessStyle = 'cartoon' | 'sketch' | 'flat' | 'enhance' | 'matting'
 
+/** 方舟 Seedream 可选模型（需在控制台「视觉模型」里单独开通） */
+export const AI_ARK_MODEL_OPTIONS = [
+  {
+    id: 'doubao-seedream-5-5-261028',
+    label: 'Seedream 5.5',
+    desc: '效果最好；透明抠图更稳',
+    note: '推荐',
+  },
+  {
+    id: 'doubao-seedream-5-0-pro-260628',
+    label: 'Seedream 5.0 Pro',
+    desc: '编辑强；控制台常推荐',
+    note: '',
+  },
+  {
+    id: 'doubao-seedream-5-0-flash-260915',
+    label: 'Seedream 5.0 Flash',
+    desc: '更快更便宜；输入图通常免费',
+    note: '省钱',
+  },
+  {
+    id: 'doubao-seedream-4-0-250828',
+    label: 'Seedream 4.0',
+    desc: '旧版；部分账号有免费张数',
+    note: '免费友好',
+  },
+] as const
+
+export type AiArkModelId = (typeof AI_ARK_MODEL_OPTIONS)[number]['id']
+
+export const DEFAULT_AI_ARK_MODEL: AiArkModelId = 'doubao-seedream-5-5-261028'
+
+export function resolveAiArkModel(preferred?: string): AiArkModelId {
+  const id = (preferred || getJimengModel() || DEFAULT_AI_ARK_MODEL).trim()
+  const hit = AI_ARK_MODEL_OPTIONS.find((item) => item.id === id)
+  return hit?.id ?? DEFAULT_AI_ARK_MODEL
+}
+
 export interface AiPreprocessOptions {
   style: AiPreprocessStyle
+  /** 方舟 Seedream 模型 ID；缺省读本机选择 */
+  model?: string
 }
 
 export type AiPreprocessStage = 'compress' | 'upload' | 'process'
@@ -90,8 +130,10 @@ export async function runAiPreprocess(
   const compressOpts = options.compress ?? {}
   const autoRetry = options.autoRetryOnTimeout !== false
 
+  const model = resolveAiArkModel(options.model)
+
   try {
-    return await runOnce(imagePath, options.style, apiKey, compressOpts, options.onProgress)
+    return await runOnce(imagePath, options.style, apiKey, model, compressOpts, options.onProgress)
   } catch (error) {
     const message = (error as Error).message || '处理失败'
     if (!autoRetry || !isAiRetryableError(message)) {
@@ -102,7 +144,14 @@ export async function runAiPreprocess(
       percent: 5,
       message: '处理失败，正在缩小图片后重试…',
     })
-    return await runOnce(imagePath, options.style, apiKey, AGGRESSIVE_COMPRESS, options.onProgress)
+    return await runOnce(
+      imagePath,
+      options.style,
+      apiKey,
+      model,
+      AGGRESSIVE_COMPRESS,
+      options.onProgress,
+    )
   }
 }
 
@@ -110,6 +159,7 @@ async function runOnce(
   imagePath: string,
   style: AiPreprocessStyle,
   apiKey: string,
+  model: string,
   compressOpts: CompressImageOptions,
   onProgress?: (progress: AiPreprocessProgress) => void,
 ): Promise<string> {
@@ -123,7 +173,7 @@ async function runOnce(
     const response = await fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image, style, apiKey }),
+      body: JSON.stringify({ image, style, apiKey, model, provider: 'volcengine-ark' }),
       signal: AbortSignal.timeout(30_000),
     })
 

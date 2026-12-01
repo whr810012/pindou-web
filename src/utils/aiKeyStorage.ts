@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'pindou.jimeng.apiKey'
+const MODEL_STORAGE_KEY = 'pindou.jimeng.model'
 
 export function getJimengApiKey(): string {
   try {
@@ -18,6 +19,22 @@ export function clearJimengApiKey(): void {
 
 export function hasJimengApiKey(): boolean {
   return getJimengApiKey().length > 0
+}
+
+export function getJimengModel(): string {
+  try {
+    return localStorage.getItem(MODEL_STORAGE_KEY)?.trim() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function setJimengModel(model: string): void {
+  localStorage.setItem(MODEL_STORAGE_KEY, model.trim())
+}
+
+export function clearJimengModel(): void {
+  localStorage.removeItem(MODEL_STORAGE_KEY)
 }
 
 /** 图像生成大模型文档 */

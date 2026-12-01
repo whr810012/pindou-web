@@ -73,8 +73,9 @@ async function callJimengBearerApi(options: {
   const model = options.model || DEFAULT_JIMENG_MODEL
   const prompt = styleToPrompt(options.style)
   const isMatting = options.style === 'matting'
+  const supportsTransparent = /seedream-5/i.test(model)
 
-  // Seedream 5.x：同步 images/generations；去背景走原生透明输出
+  // Seedream：同步 images/generations；5.x 去背景可走原生透明输出
   const body: Record<string, unknown> = {
     model,
     prompt,
@@ -83,7 +84,7 @@ async function callJimengBearerApi(options: {
     watermark: false,
     response_format: 'url',
   }
-  if (isMatting) {
+  if (isMatting && supportsTransparent) {
     body.output_format = 'png'
     body.background = 'transparent'
   }
@@ -105,7 +106,7 @@ async function callJimengBearerApi(options: {
       data.error?.message || data.message || `即梦 API 错误 ${response.status}`
     if (response.status === 401) {
       throw new Error(
-        `API Key 校验失败（401）。请确认：① Key 来自方舟 Ark 控制台且未禁用；② 已开通 Seedream 5.5 图生图；③ 粘贴完整单行密钥无多余空格。${msg !== `即梦 API 错误 ${response.status}` ? ` 详情：${msg}` : ''}`,
+        `API Key 校验失败（401）。请确认：① Key 来自方舟 Ark 控制台且未禁用；② 已在模型广场开通所选 Seedream 图像模型；③ 粘贴完整单行密钥无多余空格。${msg !== `即梦 API 错误 ${response.status}` ? ` 详情：${msg}` : ''}`,
       )
     }
     if (response.status === 413) throw new Error('图片过大，请缩小后重试')

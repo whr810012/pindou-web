@@ -5,20 +5,25 @@ import PDrawer from '@/components/ui/PDrawer.vue'
 import PLineProgress from '@/components/ui/PLineProgress.vue'
 import { showToast } from '@/utils/platform-ui'
 import {
+  AI_ARK_MODEL_OPTIONS,
   AI_MOCK_ENABLED,
   AI_PREPROCESS_ENABLED,
   AI_STYLE_OPTIONS,
+  DEFAULT_AI_ARK_MODEL,
   isAiTimeoutError,
+  resolveAiArkModel,
   runAiPreprocess,
 } from '@/utils/aiPreprocess'
-import type { AiPreprocessProgress, AiPreprocessStyle } from '@/utils/aiPreprocess'
+import type { AiArkModelId, AiPreprocessProgress, AiPreprocessStyle } from '@/utils/aiPreprocess'
 import {
   clearJimengApiKey,
   getJimengApiKey,
+  getJimengModel,
   JIMENG_ARK_API_KEY_URL,
   JIMENG_IAM_KEY_URL,
   JIMENG_VISUAL_DOC_URL,
   setJimengApiKey,
+  setJimengModel,
 } from '@/utils/aiKeyStorage'
 
 const props = defineProps<{
@@ -32,6 +37,7 @@ const emit = defineEmits<{
 }>()
 
 const style = ref<AiPreprocessStyle>('enhance')
+const modelId = ref<AiArkModelId>(DEFAULT_AI_ARK_MODEL)
 const loading = ref(false)
 const apiKeyDraft = ref('')
 const showKey = ref(false)
@@ -43,11 +49,16 @@ watch(
   (visible) => {
     if (visible) {
       apiKeyDraft.value = getJimengApiKey()
+      modelId.value = resolveAiArkModel(getJimengModel())
       progress.value = null
       lastError.value = ''
     }
   },
   { immediate: true },
+)
+
+const selectedModel = computed(
+  () => AI_ARK_MODEL_OPTIONS.find((item) => item.id === modelId.value) ?? AI_ARK_MODEL_OPTIONS[0],
 )
 
 const hintText = computed(() => {
@@ -58,9 +69,9 @@ const hintText = computed(() => {
     return '请配置 VITE_AI_PREPROCESS_URL，或使用生产环境的 Cloudflare Pages Functions'
   }
   if (!apiKeyDraft.value.trim()) {
-    return '推荐：粘贴方舟 Ark API Key（Seedream 5.5）。高级用户仍可用 AccessKey.txt（AK/SK）兼容旧 Visual 接口'
+    return '推荐：粘贴方舟 Ark API Key，并在下方选择 Seedream 图像模型。语言模型免费 tokens 不能用于拼豆预处理。'
   }
-  return '图片将经本站转发至火山方舟 Seedream 处理，结果用于后续像素化。请确认你已了解相关隐私说明'
+  return `将使用 ${selectedModel.value.label} 处理图片。请先在方舟「视觉模型」开通该模型；免费额度看图像模型张数，不是对话 tokens。`
 })
 
 function hasJimengApiKeyFromStorage() {
@@ -94,6 +105,7 @@ function saveKey() {
     return
   }
   setJimengApiKey(key)
+  setJimengModel(modelId.value)
   showToast({ title: '已保存到本机', icon: 'success' })
 }
 
@@ -101,6 +113,11 @@ function onClearKey() {
   apiKeyDraft.value = ''
   clearJimengApiKey()
   showToast({ title: '已清除 API Key', icon: 'none' })
+}
+
+function selectModel(id: AiArkModelId) {
+  modelId.value = id
+  setJimengModel(id)
 }
 
 function onProgress(update: AiPreprocessProgress) {
@@ -119,10 +136,12 @@ async function run(forceAggressive = false) {
   progress.value = null
 
   try {
+    setJimengModel(modelId.value)
     const result = await runAiPreprocess(
       props.imagePath,
       {
         style: style.value,
+        model: modelId.value,
         onProgress,
         autoRetryOnTimeout: !forceAggressive,
         compress: forceAggressive
@@ -201,9 +220,29 @@ onUnmounted(() => {
           </a>
         </div>
         <p class="privacy-note">
-          推荐开通火山方舟 Seedream 5.5 图生图，粘贴单行 Ark API Key。仍可使用 IAM AccessKey（AK/SK）走旧 Visual
-          接口，但在 Cloudflare 上更容易超时，建议优先 Ark。
+          你截图里的「每模型 50 万 tokens」是语言模型额度，不能直接用于拼豆图生图。请到方舟控制台切到「视觉模型 /
+          图片生成」，开通 Seedream，并查看是否有按张免费额度。
         </p>
+      </div>
+
+      <div v-if="!AI_MOCK_ENABLED && AI_PREPROCESS_ENABLED" class="model-section">
+        <span class="craft-label">Seedream 模型</span>
+        <div class="model-grid">
+          <button
+            v-for="item in AI_ARK_MODEL_OPTIONS"
+            :key="item.id"
+            type="button"
+            class="model-card"
+            :class="{ active: modelId === item.id }"
+            @click="selectModel(item.id)"
+          >
+            <span class="model-card__top">
+              <span class="model-card__label">{{ item.label }}</span>
+              <span v-if="item.note" class="model-card__note">{{ item.note }}</span>
+            </span>
+            <span class="model-card__desc">{{ item.desc }}</span>
+          </button>
+        </div>
       </div>
 
       <div class="styles">
@@ -314,6 +353,66 @@ onUnmounted(() => {
   font-size: $pindou-font-xs;
   color: $pindou-text-hint;
   line-height: 1.45;
+}
+
+.model-section {
+  margin-bottom: 16px;
+}
+
+.model-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.model-card {
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid $pindou-border-light;
+  border-radius: $pindou-radius-sm;
+  background: $pindou-bg-subtle;
+  cursor: pointer;
+  transition: border-color $pindou-duration-fast, background $pindou-duration-fast,
+    box-shadow $pindou-duration-fast;
+
+  &:hover {
+    border-color: rgba($pindou-primary, 0.25);
+  }
+
+  &.active {
+    border-color: rgba($pindou-primary, 0.45);
+    background: rgba($pindou-primary-light, 0.6);
+    box-shadow: $pindou-shadow-sm;
+  }
+}
+
+.model-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.model-card__label {
+  font-size: $pindou-font-sm;
+  font-weight: 700;
+  color: $pindou-text;
+}
+
+.model-card__note {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: $pindou-primary;
+}
+
+.model-card__desc {
+  display: block;
+  font-size: $pindou-font-xs;
+  color: $pindou-text-muted;
+  line-height: 1.4;
 }
 
 .styles {

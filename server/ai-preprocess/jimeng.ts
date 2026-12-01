@@ -15,7 +15,8 @@ export { styleToPrompt } from './prompts'
 export const DEFAULT_JIMENG_ENDPOINT =
   'https://ark.cn-beijing.volces.com/api/v3/images/generations'
 
-export const DEFAULT_JIMENG_MODEL = 'doubao-seedream-4-0-250828'
+/** 火山方舟当前主推图像模型（Seedream 5.5） */
+export const DEFAULT_JIMENG_MODEL = 'doubao-seedream-5-5-261028'
 
 interface JimengImageData {
   url?: string
@@ -71,17 +72,20 @@ async function callJimengBearerApi(options: {
   const endpoint = options.endpoint || DEFAULT_JIMENG_ENDPOINT
   const model = options.model || DEFAULT_JIMENG_MODEL
   const prompt = styleToPrompt(options.style)
+  const isMatting = options.style === 'matting'
 
-  const body = {
+  // Seedream 5.x：同步 images/generations；去背景走原生透明输出
+  const body: Record<string, unknown> = {
     model,
     prompt,
     image: options.image,
     size: '1K',
-    scale: 0.65,
-    force_single: true,
     watermark: false,
     response_format: 'url',
-    optimize_prompt_options: { mode: 'fast' },
+  }
+  if (isMatting) {
+    body.output_format = 'png'
+    body.background = 'transparent'
   }
 
   const response = await fetch(endpoint, {
@@ -101,7 +105,7 @@ async function callJimengBearerApi(options: {
       data.error?.message || data.message || `即梦 API 错误 ${response.status}`
     if (response.status === 401) {
       throw new Error(
-        `API Key 校验失败（401）。请确认：① Key 来自 Ark 控制台且未禁用；② 已开通 Seedream 图生图；③ 粘贴完整单行密钥无多余空格。${msg !== `即梦 API 错误 ${response.status}` ? ` 详情：${msg}` : ''}`,
+        `API Key 校验失败（401）。请确认：① Key 来自方舟 Ark 控制台且未禁用；② 已开通 Seedream 5.5 图生图；③ 粘贴完整单行密钥无多余空格。${msg !== `即梦 API 错误 ${response.status}` ? ` 详情：${msg}` : ''}`,
       )
     }
     if (response.status === 413) throw new Error('图片过大，请缩小后重试')

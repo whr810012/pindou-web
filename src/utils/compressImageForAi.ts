@@ -1,6 +1,6 @@
-const DEFAULT_MAX_EDGE = 1024
-const DEFAULT_JPEG_QUALITY = 0.88
-const DEFAULT_MAX_BYTES = 3.5 * 1024 * 1024
+const DEFAULT_MAX_EDGE = 896
+const DEFAULT_JPEG_QUALITY = 0.86
+const DEFAULT_MAX_BYTES = 3 * 1024 * 1024
 
 export interface CompressImageOptions {
   maxEdge?: number

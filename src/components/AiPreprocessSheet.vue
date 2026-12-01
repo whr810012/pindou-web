@@ -58,9 +58,9 @@ const hintText = computed(() => {
     return '请配置 VITE_AI_PREPROCESS_URL，或使用生产环境的 Cloudflare Pages Functions'
   }
   if (!apiKeyDraft.value.trim()) {
-    return '图像生成大模型：粘贴 AccessKey.txt（AK/SK）。方舟用户可粘贴 Ark API Key 单行'
+    return '推荐：粘贴方舟 Ark API Key（Seedream 5.5）。高级用户仍可用 AccessKey.txt（AK/SK）兼容旧 Visual 接口'
   }
-  return '图片将经本站转发至火山引擎处理，结果用于后续像素化。请确认你已了解相关隐私说明'
+  return '图片将经本站转发至火山方舟 Seedream 处理，结果用于后续像素化。请确认你已了解相关隐私说明'
 })
 
 function hasJimengApiKeyFromStorage() {
@@ -172,7 +172,7 @@ onUnmounted(() => {
             v-model="apiKeyDraft"
             class="craft-textarea key-input"
             :class="{ 'key-input--masked': !showKey }"
-            placeholder="推荐：Ark API Key 或 ApiKey.txt / AccessKey.txt 全文"
+            placeholder="推荐：方舟 Ark API Key 单行；兼容：AccessKey.txt 全文"
             autocomplete="off"
             rows="3"
           />
@@ -185,24 +185,24 @@ onUnmounted(() => {
           <PButton plain size="sm" text="清除" @click="onClearKey" />
         </div>
         <div class="key-links">
+          <a class="key-link" :href="JIMENG_ARK_API_KEY_URL" target="_blank" rel="noopener noreferrer">
+            方舟 Ark API Key（推荐）→
+          </a>
           <a
-            class="key-link"
+            class="key-link key-link--secondary"
             :href="JIMENG_VISUAL_DOC_URL"
             target="_blank"
             rel="noopener noreferrer"
           >
-            图像生成大模型文档（推荐）→
+            图像生成大模型文档（兼容）→
           </a>
           <a class="key-link key-link--secondary" :href="JIMENG_IAM_KEY_URL" target="_blank" rel="noopener noreferrer">
             IAM AccessKey →
           </a>
-          <a class="key-link key-link--secondary" :href="JIMENG_ARK_API_KEY_URL" target="_blank" rel="noopener noreferrer">
-            方舟 Ark API Key →
-          </a>
         </div>
         <p class="privacy-note">
-          你使用的文档属于「图像生成大模型」，请用 AccessKey.txt（AK/SK）并开通智能绘图服务、绑定
-          CVFullAccess。Ark API Key 属于火山方舟另一条产品线。
+          推荐开通火山方舟 Seedream 5.5 图生图，粘贴单行 Ark API Key。仍可使用 IAM AccessKey（AK/SK）走旧 Visual
+          接口，但在 Cloudflare 上更容易超时，建议优先 Ark。
         </p>
       </div>
 

@@ -1,49 +1,51 @@
-# AI 预处理服务（Netlify Functions + BYOK）
+# AI 预处理服务（Cloudflare Pages Functions + BYOK）
 
-二期 AI 预处理：前端将图片与用户的火山引擎凭证发送至 Netlify Function，由服务端转发至图像生成 API，返回优化后的图片供像素化使用。
+前端将图片与用户自备凭证发到 Pages Function（`/pindou/api/ai-preprocess`），服务端转发图像 API，返回优化图供像素化。本地可用 `npm run dev:ai`；Netlify Functions 仍兼容。
 
 ## 架构
 
 ```
-浏览器 → /.netlify/functions/ai-preprocess → 火山引擎
-         （用户自带凭证，仅存 localStorage）
+浏览器 → /pindou/api/ai-preprocess → provider 路由
+         （凭证仅存 localStorage，按次转发）
+              ├─ volcengine-ark（默认，Seedream 5.5）
+              ├─ volcengine-visual（AK/SK 兼容回退）
+              └─ openai-compatible（硅基流动等，可选）
 ```
-
-支持两种鉴权：
 
 | 类型 | 产品 | 调用接口 | 推荐 |
 |------|------|----------|------|
-| **IAM AccessKey** | [图像生成大模型](https://www.volcengine.com/docs/86081/1804465?lang=zh) | `visual.volcengineapi.com` · `seededit_v3.0` | ✅ 推荐 |
-| **Ark API Key** | [火山方舟](https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey) | `ark.cn-beijing.volces.com` OpenAI 兼容 | 备选 |
+| **Ark API Key** | [火山方舟 Seedream 5.5](https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey) | `images/generations` · `doubao-seedream-5-5-261028` | ✅ 推荐 |
+| **IAM AccessKey** | [图像生成大模型](https://www.volcengine.com/docs/86081/1804465?lang=zh) | `visual.volcengineapi.com` · `seededit_v3.0` | 兼容（CF 易超时） |
+| **OpenAI 兼容** | 硅基流动等 | 自定义 `baseUrl` + `model` | 可选第二引擎 |
 
 ## 预处理风格与提示词
 
-风格定义见 `prompts.ts`。所有风格均强调：**保持原图主体与构图、大块纯色、轮廓清晰、适合拼豆像素化**。
+风格定义见 `prompts.ts`。所有风格强调：**保持主体与构图、大块纯色、轮廓清晰、适合拼豆像素化**。
 
-| `style` | 面板名称 | 说明 | SeedEdit scale | 推荐场景 |
-|---------|----------|------|----------------|----------|
-| `enhance` | 清晰增强 | 锐化边缘、压制细节，最贴近原图 | 0.38 | 真人照片 |
-| `sketch` | 线稿强化 | 加粗轮廓与色块分界 | 0.48 | 需要清晰填色边界 |
-| `cartoon` | 卡通扁平 | 赛璐璐大色块，约 12 色以内 | 0.52 | 插画、可爱图案 |
-| `flat` | 色块简化 | 海报化扁平，颜色更少 | 0.55 | 极简、海报风 |
-| `matting` | 去背景 | 移除背景、保留主体，适合人物抠图 | 0.42 | 人物照片、主体图案 |
+| `style` | 面板名称 | 说明 | 推荐场景 |
+|---------|----------|------|----------|
+| `enhance` | 清晰增强 | 锐化边缘、压制细节，最贴近原图 | 真人照片 |
+| `sketch` | 线稿强化 | 加粗轮廓与色块分界 | 需要清晰填色边界 |
+| `cartoon` | 卡通扁平 | 赛璐璐大色块，约 12 色以内 | 插画、可爱图案 |
+| `flat` | 色块简化 | 海报扁平，颜色更少 | 极简、海报风 |
+| `matting` | 去背景 | Seedream 透明底输出，保留主体 | 人物照片、主体图案 |
 
-scale 越低越贴近原图，越高越听从提示词（火山 SeedEdit 参数）。
+Visual 兼容路径仍使用 SeedEdit `scale`（见 `STYLE_EDIT_SCALE`）。
 
 ## 用户配置（BYOK）
 
-### 推荐：IAM AccessKey + 图像生成大模型
+### 推荐：方舟 Ark API Key + Seedream 5.5
 
-1. 阅读 [能力介绍与计费](https://www.volcengine.com/docs/86081/1804465?lang=zh)，[开通服务](https://www.volcengine.com/docs/86081/1660346?lang=zh)
-2. 在 [访问控制](https://console.volcengine.com/iam/keymanage) 创建 AccessKey（建议开通服务后新建）
-3. 为 AK 所属用户绑定 **`CVFullAccess`**（全局）
-4. 在 Pindou「AI 预处理」点「清除」后，**只粘贴一份** `AccessKey.txt` 全文（两行，勿叠贴旧密钥）
+1. 在 [方舟控制台](https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey) 创建 API Key
+2. 开通 **Seedream 5.5** 图生图能力
+3. 在 Pindou「AI 预处理」粘贴**单行** Key 并保存到本机
 
-### 备选：Ark API Key
+### 兼容：IAM AccessKey + 图像生成大模型
 
-在方舟控制台创建 API Key，粘贴单行密钥。与图像生成大模型为不同产品线，需单独开通。
+1. 阅读 [能力介绍](https://www.volcengine.com/docs/86081/1804465?lang=zh)，开通服务并绑定 **`CVFullAccess`**
+2. 粘贴 `AccessKey.txt` 全文（两行）。此路径在 Cloudflare 上更容易超时，建议优先 Ark
 
-调用费用由用户自己的火山账号承担。
+调用费用由用户自己的账号承担。
 
 ## 凭证格式
 
@@ -74,14 +76,14 @@ npm run dev:ai
 # .env.local
 VITE_AI_PREPROCESS_URL=http://127.0.0.1:8787/api/ai-preprocess
 
-# IAM AccessKey（推荐）
-JIMENG_ACCESS_KEY_ID=AKLT...
-JIMENG_SECRET_ACCESS_KEY=...
-# JIMENG_VISUAL_REQ_KEY=seededit_v3.0
+# 推荐：Ark + Seedream 5.5
+JIMENG_API_KEY=...
+# JIMENG_MODEL=doubao-seedream-5-5-261028
 
-# 或 Ark API Key
-# JIMENG_API_KEY=...
-# JIMENG_MODEL=doubao-seedream-4-0-250828
+# 兼容：IAM AccessKey
+# JIMENG_ACCESS_KEY_ID=AKLT...
+# JIMENG_SECRET_ACCESS_KEY=...
+# JIMENG_VISUAL_REQ_KEY=seededit_v3.0
 ```
 
 在 AI 面板粘贴凭证，或依赖上述服务端环境变量。输入 `mock` 可触发原图透传。
@@ -100,7 +102,10 @@ npx netlify dev
 {
   "image": "data:image/jpeg;base64,...",
   "style": "enhance",
-  "apiKey": "AccessKey.txt 全文或 Ark API Key"
+  "apiKey": "Ark API Key 或 AccessKey.txt 全文",
+  "provider": "volcengine-ark",
+  "baseUrl": "可选，OpenAI 兼容 endpoint",
+  "model": "可选，覆盖默认模型"
 }
 ```
 

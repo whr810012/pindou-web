@@ -57,7 +57,12 @@ export function isAiPreprocessAvailable(credentialsDraft = ''): boolean {
 }
 
 export function isAiTimeoutError(message: string): boolean {
-  return /504|超时|timeout/i.test(message)
+  return /504|超时|timeout|aborted|AbortError/i.test(message)
+}
+
+/** 可自动缩图重试的瞬时失败（超时或网关错误） */
+export function isAiRetryableError(message: string): boolean {
+  return isAiTimeoutError(message) || /502|网关|gateway|AI 服务错误 50[24]/i.test(message)
 }
 
 export async function runAiPreprocess(
@@ -89,13 +94,13 @@ export async function runAiPreprocess(
     return await runOnce(imagePath, options.style, apiKey, compressOpts, options.onProgress)
   } catch (error) {
     const message = (error as Error).message || '处理失败'
-    if (!autoRetry || !isAiTimeoutError(message)) {
+    if (!autoRetry || !isAiRetryableError(message)) {
       throw error
     }
     options.onProgress?.({
       stage: 'compress',
       percent: 5,
-      message: '请求超时，正在缩小图片后重试…',
+      message: '处理失败，正在缩小图片后重试…',
     })
     return await runOnce(imagePath, options.style, apiKey, AGGRESSIVE_COMPRESS, options.onProgress)
   }
@@ -119,6 +124,7 @@ async function runOnce(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image, style, apiKey }),
+      signal: AbortSignal.timeout(30_000),
     })
 
     const data = (await response.json()) as {

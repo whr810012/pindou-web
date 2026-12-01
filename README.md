@@ -56,13 +56,13 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 
 生产环境前端默认同域 `/pindou/api/ai-preprocess`（Cloudflare Pages Functions），一般无需配置 `VITE_AI_PREPROCESS_URL`。
 
-### AI 预处理（二期，BYOK）
+### AI 预处理（BYOK）
 
 默认拼豆流程在浏览器本地完成。启用 **AI 预处理** 时：
 
-1. 在火山引擎开通 [图像生成大模型](https://www.volcengine.com/docs/86081/1804465?lang=zh)，创建 IAM AccessKey（绑定 `CVFullAccess`）
-2. 在工作台「AI 预处理」面板粘贴 `AccessKey.txt` 全文（仅存本机 `localStorage`）
-3. 图片经本站 Cloudflare Pages Function 转发至火山 SeedEdit 图生图 API 处理
+1. 在 [火山方舟](https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey) 开通 **Seedream 5.5** 图生图，创建 Ark API Key（推荐）
+2. 在工作台「AI 预处理」面板粘贴单行 Key（仅存本机 `localStorage`）；仍可用 IAM AccessKey 兼容旧 Visual 接口
+3. 图片经本站 Cloudflare Pages Function 转发；默认模型 `doubao-seedream-5-5-261028`。可选 OpenAI 兼容第二引擎见 `server/ai-preprocess/README.md`
 
 | 风格 | 说明 | 适用场景 |
 |------|------|----------|

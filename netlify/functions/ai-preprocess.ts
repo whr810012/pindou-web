@@ -34,6 +34,12 @@ export const handler: Handler = async (event) => {
       jimengEndpoint: process.env.JIMENG_ENDPOINT,
       jimengModel: process.env.JIMENG_MODEL,
       jimengVisualReqKey: process.env.JIMENG_VISUAL_REQ_KEY,
+      jimengProvider: process.env.JIMENG_PROVIDER as
+        | 'volcengine-ark'
+        | 'volcengine-visual'
+        | 'openai-compatible'
+        | undefined,
+      openaiCompatEndpoint: process.env.JIMENG_OPENAI_COMPAT_ENDPOINT,
       allowedOrigin,
     })
 

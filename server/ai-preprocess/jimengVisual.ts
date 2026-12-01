@@ -52,7 +52,8 @@ export async function callJimengVisualApi(options: {
     throw new Error(submit.message || '即梦任务提交失败，未返回 task_id')
   }
 
-  const deadline = Date.now() + 22_000
+  // CF Functions 时长偏紧；Visual 异步轮询仅作兼容回退，deadline 收紧到 18s
+  const deadline = Date.now() + 18_000
   while (Date.now() < deadline) {
     await sleep(800)
 

@@ -1,5 +1,6 @@
 import { resolveJimengCredentials, validateAkskCredentials } from './credentials'
-import { callJimengApi, styleToPrompt } from './jimeng'
+import { styleToPrompt } from './jimeng'
+import { runImageProvider } from './providers'
 import type { AiPreprocessRequest, AiPreprocessResponse, HandlerEnv } from './types'
 
 const DEFAULT_MAX_IMAGE_BYTES = 4 * 1024 * 1024
@@ -48,7 +49,7 @@ export async function handleAiPreprocess(
       status: 400,
       body: {
         error:
-          '凭证格式无法识别。请粘贴 Ark API Key（单行），或 AccessKey.txt 全文（含 AccessKeyId 与 SecretAccessKey 两行）',
+          '凭证格式无法识别。请粘贴方舟 Ark API Key（单行），或 AccessKey.txt 全文（含 AccessKeyId 与 SecretAccessKey 两行）',
       },
     }
   }
@@ -67,11 +68,18 @@ export async function handleAiPreprocess(
     }
   }
 
+  const provider = body.provider || env.jimengProvider
+  const endpoint =
+    body.baseUrl?.trim() ||
+    (provider === 'openai-compatible' ? env.openaiCompatEndpoint : undefined) ||
+    env.jimengEndpoint
+
   try {
-    const result = await callJimengApi({
+    const result = await runImageProvider({
       credentials,
-      endpoint: env.jimengEndpoint,
-      model: env.jimengModel,
+      provider,
+      endpoint,
+      model: body.model || env.jimengModel,
       visualReqKey: env.jimengVisualReqKey,
       image,
       style,
@@ -80,7 +88,15 @@ export async function handleAiPreprocess(
   } catch (error) {
     const message = error instanceof Error ? error.message : 'AI 处理失败'
     if (message.includes('timeout') || message.includes('aborted') || message.includes('超时')) {
-      return { status: 504, body: { error: 'AI 处理超时，请缩小图片后重试' } }
+      return {
+        status: 504,
+        body: {
+          error:
+            credentials.type === 'aksk'
+              ? 'AI 处理超时。建议改用方舟 Ark API Key（Seedream 5.5），或缩小图片后重试'
+              : 'AI 处理超时，请缩小图片后重试',
+        },
+      }
     }
     return { status: 502, body: { error: message } }
   }

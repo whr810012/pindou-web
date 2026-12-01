@@ -9,6 +9,8 @@ interface Env {
   JIMENG_ENDPOINT?: string
   JIMENG_MODEL?: string
   JIMENG_VISUAL_REQ_KEY?: string
+  JIMENG_PROVIDER?: string
+  JIMENG_OPENAI_COMPAT_ENDPOINT?: string
 }
 
 function resolveAllowedOrigin(env: Env, requestOrigin: string | null): string {
@@ -43,6 +45,12 @@ async function handle(context: EventContext<Env, any, Record<string, unknown>>):
       jimengEndpoint: context.env.JIMENG_ENDPOINT,
       jimengModel: context.env.JIMENG_MODEL,
       jimengVisualReqKey: context.env.JIMENG_VISUAL_REQ_KEY,
+      jimengProvider: context.env.JIMENG_PROVIDER as
+        | 'volcengine-ark'
+        | 'volcengine-visual'
+        | 'openai-compatible'
+        | undefined,
+      openaiCompatEndpoint: context.env.JIMENG_OPENAI_COMPAT_ENDPOINT,
       allowedOrigin,
     })
 

@@ -119,7 +119,7 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 
 1. 在 [Cloudflare Pages](https://dash.cloudflare.com/) 导入仓库，根目录为 `pindou-web`（若独立仓库则根目录）
 2. 构建配置：
-   - **Build command**: `npm run build:cf`（跳过 Playwright，适用于 Cloudflare）
+   - **Build command**: `npm run build:cf`（跳过 Playwright 浏览器抓取，改用静态 HTML 预渲染壳）
    - **Build output directory**: `dist`
    - **Node version**: `20`
 3. Hub 侧设置 `PINDOU_ORIGIN=https://<本项目>.pages.dev`
@@ -148,13 +148,15 @@ AI 超时：`timeout = 26` 需 Netlify Pro。
 
 ## SEO
 
-站点 SEO 由 `seo.config.json` + `scripts/generate-seo.mjs` + Playwright 预渲染共同完成。
+站点 SEO 由 `seo.config.json` + `scripts/generate-seo.mjs` + `scripts/prerender.mjs` 共同完成。
 
 **构建时生成：**
 
 - `public/sitemap.xml`、`public/robots.txt`
 - `dist/index.html` 注入 meta / JSON-LD
-- 预渲染 `/`、`/gallery`、`/workspace`、`/guide`、`/bead-core` 静态 HTML（`SKIP_PLAYWRIGHT=1` 或 `build:cf` 时跳过）
+- 预渲染 `/`、`/gallery`、`/workspace`、`/guide`、`/bead-core` 静态 HTML  
+  - 本地 `npm run build`：优先 Playwright 抓取真实 DOM  
+  - Cloudflare `build:cf` / `SKIP_PLAYWRIGHT=1`：写入无浏览器依赖的静态正文壳（title/canonical/JSON-LD + 可读 `#prerender`）
 
 **关键配置：**
 

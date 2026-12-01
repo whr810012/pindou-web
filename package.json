@@ -9,7 +9,7 @@
     "dev:ai": "tsx server/ai-preprocess/dev-server.ts",
     "dev:xhs": "tsx server/xhs-parse/dev-server.ts",
     "build": "npm run build:packages && node scripts/generate-og-png.mjs && node scripts/generate-gallery-pages.mjs && node scripts/generate-seo.mjs --pre && vite build && node scripts/generate-seo.mjs --post && node scripts/prerender.mjs",
-    "build:cf": "npm run build:packages && node scripts/generate-gallery-pages.mjs && node scripts/generate-seo.mjs --pre && vite build && node scripts/generate-seo.mjs --post",
+    "build:cf": "npm run build:packages && node scripts/generate-gallery-pages.mjs && node scripts/generate-seo.mjs --pre && vite build && node scripts/generate-seo.mjs --post && node scripts/prerender.mjs",
     "preview": "vite preview",
     "generate:palette": "node scripts/generate-palette.mjs",
     "generate:landing-compare": "node scripts/generate-landing-compare.mjs",

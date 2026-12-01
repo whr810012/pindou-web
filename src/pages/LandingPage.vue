@@ -97,7 +97,7 @@ function goGallery() {
           </p>
           <div class="landing__cta">
             <PButton type="primary" size="lg" text="免费开始制作" @click="goWorkspace" />
-            <PButton plain size="lg" text="进入应用主页" @click="enterApp" />
+            <PButton plain size="lg" text="先看案例" @click="goGallery" />
           </div>
           <ul class="landing__stats">
             <li>

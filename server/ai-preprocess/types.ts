@@ -1,4 +1,9 @@
-export type AiPreprocessStyle = 'cartoon' | 'sketch' | 'flat' | 'enhance' | 'matting'
+export type AiPreprocessStyle = 'blueprint' | 'simplify' | 'enhance' | 'matting'
+
+export type AiBlueprintGridSize = 16 | 32 | 48
+export type AiBlueprintMaxColors = 6 | 8 | 12
+/** direct=AI 直出可展示图纸；refine=AI 出底图再经系统对齐 */
+export type AiBlueprintMode = 'direct' | 'refine'
 
 export type AiProviderId = 'volcengine-ark' | 'volcengine-visual' | 'openai-compatible'
 
@@ -12,6 +17,12 @@ export interface AiPreprocessRequest {
   baseUrl?: string
   /** 模型 ID 覆盖（如 Seedream 5.5 或硅基流动模型名） */
   model?: string
+  /** blueprint：目标网格边长 */
+  gridSize?: AiBlueprintGridSize | number
+  /** blueprint：最多纯色数 */
+  maxColors?: AiBlueprintMaxColors | number
+  /** blueprint：直出 / 系统精修 */
+  blueprintMode?: AiBlueprintMode | string
 }
 
 export interface AiPreprocessResponse {

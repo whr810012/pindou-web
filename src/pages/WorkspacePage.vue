@@ -324,6 +324,8 @@ const xhsVisible = ref(false)
 const remapVisible = ref(false)
 const remapSource = ref<ColorStat | null>(null)
 const pendingImagePath = ref('')
+/** AI 直出图纸：仅展示原结果，不建格 */
+const aiDirectPreview = ref('')
 const dragOver = ref(false)
 const dragDepth = ref(0)
 const forcePickImportMode = ref(false)
@@ -334,6 +336,7 @@ const EXPORT_SETTINGS_KEY = 'pindou.export.settings'
 
 const hasSource = computed(() => !!project.sourcePixels || !!project.sourcePreview)
 const hasGrid = computed(() => project.hasGrid)
+const hasAiDirectPreview = computed(() => Boolean(aiDirectPreview.value))
 
 const stats = computed(() => {
   if (!project.grid) return []
@@ -487,6 +490,7 @@ async function startPickImage() {
 }
 
 function beginCropFlow(path: string) {
+  clearAiDirectPreview()
   pendingImagePath.value = path
   if (loadSkipCrop()) {
     void proceedAfterImageReady(path)
@@ -590,8 +594,95 @@ async function onAiPick() {
   }
 }
 
-async function onAiDone(path: string) {
-  beginCropFlow(path)
+function clearAiDirectPreview() {
+  aiDirectPreview.value = ''
+}
+
+async function onAiDone(
+  payload:
+    | string
+    | {
+        path: string
+        displayOnly?: boolean
+        flatTile?: boolean
+        prepMeta?: PrepImageMeta
+        prepPixels?: {
+          width: number
+          height: number
+          pixels: Uint8ClampedArray
+          previewDataUrl: string
+        }
+      },
+) {
+  const data = typeof payload === 'string' ? { path: payload } : payload
+  if (data.displayOnly) {
+    processing.value = true
+    processingHint.value = '正在展示 AI 图纸…'
+    try {
+      const loaded = await loadImageToProject(data.path)
+      const preview = await createSourcePreview(data.path)
+      project.setSource(data.path, loaded.width, loaded.height, loaded.pixels)
+      project.setSourcePreview(preview || data.path)
+      // 直出：不建格、不改色，工作台直接展示 AI 结果图
+      project.$patch({ grid: null })
+      aiDirectPreview.value = data.path
+      showToast({ title: '已展示 AI 直出图纸', icon: 'success' })
+    } catch (error) {
+      clearAiDirectPreview()
+      // 即便像素加载失败，仍用 dataURL 做纯展示，避免「点了就没了」
+      aiDirectPreview.value = data.path
+      project.setSourcePreview(data.path)
+      showToast({ title: '已展示 AI 图纸（预览）', icon: 'success' })
+      console.error(error)
+    } finally {
+      processing.value = false
+      processingHint.value = '正在生成图纸…'
+    }
+    return
+  }
+  clearAiDirectPreview()
+  if (data.flatTile && data.prepPixels) {
+    await finalizeImportedImage(data.path, '已用系统对齐生成图纸', {
+      fromFlatTile: true,
+      prepMeta: data.prepMeta,
+      prepPixels: data.prepPixels,
+    })
+    return
+  }
+  beginCropFlow(data.path)
+}
+
+/** 把当前 AI 直出图再走系统对齐成可拼图纸 */
+async function generateGridFromAiDirect() {
+  const path = aiDirectPreview.value
+  if (!path) return
+  processing.value = true
+  processingHint.value = '正在对齐网格…'
+  try {
+    const { snapAiBlueprint } = await import('@/utils/snapAiBlueprint')
+    const snapped = await snapAiBlueprint(path, { gridSize: 32, maxColors: 8 })
+    clearAiDirectPreview()
+    await finalizeImportedImage(snapped.dataUrl, '已用系统对齐生成图纸', {
+      fromFlatTile: true,
+      prepMeta: {
+        gridWidth: snapped.gridWidth,
+        gridHeight: snapped.gridHeight,
+        colorCount: snapped.colorCount,
+      },
+      prepPixels: {
+        width: snapped.width,
+        height: snapped.height,
+        pixels: snapped.pixels,
+        previewDataUrl: snapped.dataUrl,
+      },
+    })
+  } catch (error) {
+    showToast({ title: '系统成图失败', icon: 'none' })
+    console.error(error)
+  } finally {
+    processing.value = false
+    processingHint.value = '正在生成图纸…'
+  }
 }
 
 async function onXhsSelect(dataUrl: string) {
@@ -1275,21 +1366,27 @@ async function handleExport(settings: ExportSettings) {
     <section
       class="card preview-card"
       :class="{
-        'preview-card--ready': hasGrid,
-        'preview-card--drag': dragOver && !hasGrid,
-        'preview-card--upload': !hasGrid,
+        'preview-card--ready': hasGrid || hasAiDirectPreview,
+        'preview-card--drag': dragOver && !hasGrid && !hasAiDirectPreview,
+        'preview-card--upload': !hasGrid && !hasAiDirectPreview,
       }"
       @dragenter="onDragEnter"
       @dragover="onDragOver"
       @dragleave="onDragLeave"
       @drop="onDrop"
     >
-      <div v-if="hasGrid" class="preview-head">
+      <div v-if="hasGrid || hasAiDirectPreview" class="preview-head">
         <div>
-          <span class="preview-title">图纸预览</span>
-          <p class="preview-hint">拖动平移 · 滚轮或双指缩放</p>
+          <span class="preview-title">{{ hasAiDirectPreview && !hasGrid ? 'AI 直出图纸' : '图纸预览' }}</span>
+          <p class="preview-hint">
+            {{
+              hasAiDirectPreview && !hasGrid
+                ? '系统未改图，仅展示 AI 结果'
+                : '拖动平移 · 滚轮或双指缩放'
+            }}
+          </p>
         </div>
-        <div class="preview-head__actions">
+        <div v-if="hasGrid" class="preview-head__actions">
           <div class="preview-zoom" role="group" aria-label="预览缩放">
             <button type="button" class="preview-zoom__btn" title="缩小" @click="zoomPreviewOut">−</button>
             <span class="preview-zoom__label">{{ Math.round(previewZoom * 100) }}%</span>
@@ -1308,7 +1405,7 @@ async function handleExport(settings: ExportSettings) {
       </div>
 
       <WorkspaceUploadZone
-        v-else-if="!hasGrid"
+        v-else-if="!hasGrid && !hasAiDirectPreview"
         :drag-over="dragOver"
         @pick="onPickImage"
         @template="templateVisible = true"
@@ -1316,6 +1413,16 @@ async function handleExport(settings: ExportSettings) {
         @xhs="xhsVisible = true"
         @pixel-text="router.push('/text')"
       />
+
+      <div v-else-if="hasAiDirectPreview && !hasGrid" class="preview-body ai-direct-body">
+        <div class="preview-frame ai-direct-frame">
+          <img class="ai-direct-img" :src="aiDirectPreview" alt="AI 直出图纸" />
+        </div>
+        <div class="ai-direct-actions">
+          <PButton type="primary" block text="用系统对齐生成可拼图纸" :loading="processing" @click="generateGridFromAiDirect" />
+          <PButton plain block text="换一张 / 重新 AI" @click="onAiPick" />
+        </div>
+      </div>
 
       <div v-else class="preview-body">
         <div :id="previewMeasureId" class="preview-measure" />
@@ -1664,6 +1771,38 @@ async function handleExport(settings: ExportSettings) {
 .preview-body {
   position: relative;
   margin-top: 4px;
+}
+
+.ai-direct-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ai-direct-frame {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 220px;
+}
+
+.ai-direct-img {
+  display: block;
+  max-width: 100%;
+  max-height: min(62vh, 520px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: #fff;
+  image-rendering: pixelated;
+  border-radius: 4px;
+}
+
+.ai-direct-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px 4px;
 }
 
 .preview-measure {

@@ -36,6 +36,9 @@ export async function callJimengApi(options: {
   visualReqKey?: string
   image: string
   style: string
+  gridSize?: number
+  maxColors?: number
+  blueprintMode?: string
 }): Promise<{ image?: string; imageUrl?: string }> {
   if (options.credentials.type === 'aksk') {
     return callJimengVisualApi({
@@ -44,6 +47,9 @@ export async function callJimengApi(options: {
       image: options.image,
       style: options.style,
       reqKey: options.visualReqKey,
+      gridSize: options.gridSize,
+      maxColors: options.maxColors,
+      blueprintMode: options.blueprintMode,
     })
   }
 
@@ -53,6 +59,9 @@ export async function callJimengApi(options: {
     model: options.model,
     image: options.image,
     style: options.style,
+    gridSize: options.gridSize,
+    maxColors: options.maxColors,
+    blueprintMode: options.blueprintMode,
   })
 }
 
@@ -62,6 +71,9 @@ async function callJimengBearerApi(options: {
   model?: string
   image: string
   style: string
+  gridSize?: number
+  maxColors?: number
+  blueprintMode?: string
 }): Promise<{ image?: string; imageUrl?: string }> {
   if (/[\r\n]/.test(options.apiKey) || /secretaccesskey/i.test(options.apiKey)) {
     throw new Error(
@@ -71,18 +83,22 @@ async function callJimengBearerApi(options: {
 
   const endpoint = options.endpoint || DEFAULT_JIMENG_ENDPOINT
   const model = options.model || DEFAULT_JIMENG_MODEL
-  const prompt = styleToPrompt(options.style)
+  const prompt = styleToPrompt(options.style, {
+    gridSize: options.gridSize,
+    maxColors: options.maxColors,
+    mode: options.blueprintMode,
+  })
   const isMatting = options.style === 'matting'
   const supportsTransparent = /seedream-5/i.test(model)
 
-  // Seedream：同步 images/generations；5.x 去背景可走原生透明输出
+  // Seedream：同步 images/generations；用 b64 避免浏览器拉 TOS 链时 CORS 失败
   const body: Record<string, unknown> = {
     model,
     prompt,
     image: options.image,
     size: '1K',
     watermark: false,
-    response_format: 'url',
+    response_format: 'b64_json',
   }
   if (isMatting && supportsTransparent) {
     body.output_format = 'png'

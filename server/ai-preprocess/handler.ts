@@ -1,5 +1,10 @@
 import { resolveJimengCredentials, validateAkskCredentials } from './credentials'
 import { styleToPrompt } from './jimeng'
+import {
+  resolveBlueprintGridSize,
+  resolveBlueprintMaxColors,
+  resolveBlueprintMode,
+} from './prompts'
 import { runImageProvider } from './providers'
 import type { AiPreprocessRequest, AiPreprocessResponse, HandlerEnv } from './types'
 
@@ -24,7 +29,7 @@ export async function handleAiPreprocess(
   env: HandlerEnv = {},
 ): Promise<{ status: number; body: AiPreprocessResponse }> {
   const image = body.image ?? ''
-  const style = body.style ?? 'cartoon'
+  const style = body.style ?? 'enhance'
   const maxBytes = env.maxImageBytes ?? DEFAULT_MAX_IMAGE_BYTES
 
   if (!image) {
@@ -61,10 +66,15 @@ export async function handleAiPreprocess(
     }
   }
 
+  const gridSize = resolveBlueprintGridSize(body.gridSize)
+  const maxColors = resolveBlueprintMaxColors(body.maxColors)
+  const blueprintMode = resolveBlueprintMode(body.blueprintMode)
+  const promptOptions = { gridSize, maxColors, mode: blueprintMode }
+
   if (credentials.type === 'bearer' && credentials.apiKey === 'mock') {
     return {
       status: 200,
-      body: { image, mock: true, prompt: styleToPrompt(style) },
+      body: { image, mock: true, prompt: styleToPrompt(style, promptOptions) },
     }
   }
 
@@ -83,7 +93,15 @@ export async function handleAiPreprocess(
       visualReqKey: env.jimengVisualReqKey,
       image,
       style,
+      gridSize,
+      maxColors,
+      blueprintMode,
     })
+    // 仅返回临时 URL 时，由服务端代拉成 data URL，避免前端跨域下载失败
+    if (!result.image && result.imageUrl) {
+      const inlined = await fetchRemoteImageAsDataUrl(result.imageUrl)
+      return { status: 200, body: { image: inlined } }
+    }
     return { status: 200, body: result }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'AI 处理失败'
@@ -100,4 +118,14 @@ export async function handleAiPreprocess(
     }
     return { status: 502, body: { error: message } }
   }
+}
+
+async function fetchRemoteImageAsDataUrl(url: string): Promise<string> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) })
+  if (!response.ok) {
+    throw new Error('无法下载 AI 处理结果，请重试')
+  }
+  const mime = response.headers.get('content-type') || 'image/png'
+  const buffer = Buffer.from(await response.arrayBuffer())
+  return `data:${mime};base64,${buffer.toString('base64')}`
 }

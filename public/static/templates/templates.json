@@ -1,34 +1,60 @@
 {
   "items": [
     {
-      "id": "tpl-cat",
-      "title": "像素小猫",
-      "thumbnail": "/static/gallery/demo-cat.svg",
-      "image": "/static/gallery/demo-cat.svg"
+      "id": "tpl-photo-cat",
+      "title": "橘猫特写",
+      "thumbnail": "/static/templates/photos/photo-cat.jpg",
+      "image": "/static/templates/photos/photo-cat.jpg",
+      "credit": "Unsplash / Mikhail Vasilyev",
+      "kind": "photo"
     },
     {
-      "id": "tpl-flower",
-      "title": "简约花朵",
-      "thumbnail": "/static/gallery/demo-flower.svg",
-      "image": "/static/gallery/demo-flower.svg"
+      "id": "tpl-photo-flower",
+      "title": "黄花近景",
+      "thumbnail": "/static/templates/photos/photo-flower.jpg",
+      "image": "/static/templates/photos/photo-flower.jpg",
+      "credit": "Unsplash / Sergey Shmidt",
+      "kind": "photo"
     },
     {
-      "id": "tpl-landscape",
-      "title": "像素风景",
-      "thumbnail": "/static/gallery/demo-landscape.svg",
-      "image": "/static/gallery/demo-landscape.svg"
+      "id": "tpl-photo-dog",
+      "title": "狗狗肖像",
+      "thumbnail": "/static/templates/photos/photo-dog.jpg",
+      "image": "/static/templates/photos/photo-dog.jpg",
+      "credit": "Unsplash / Jamie Street",
+      "kind": "photo"
     },
     {
-      "id": "tpl-icon",
-      "title": "Q 版头像",
-      "thumbnail": "/static/gallery/demo-icon.svg",
-      "image": "/static/gallery/demo-icon.svg"
+      "id": "tpl-photo-coffee",
+      "title": "咖啡静物",
+      "thumbnail": "/static/templates/photos/photo-coffee.jpg",
+      "image": "/static/templates/photos/photo-coffee.jpg",
+      "credit": "Unsplash / Nathan Dumlao",
+      "kind": "photo"
     },
     {
-      "id": "tpl-compare",
-      "title": "动漫角色",
-      "thumbnail": "/static/gallery/landing-compare-before.jpg",
-      "image": "/static/gallery/landing-compare-before.jpg"
+      "id": "tpl-photo-mountain",
+      "title": "雪山风景",
+      "thumbnail": "/static/templates/photos/photo-mountain.jpg",
+      "image": "/static/templates/photos/photo-mountain.jpg",
+      "credit": "Unsplash / Samuel Ferrara",
+      "kind": "photo"
+    },
+    {
+      "id": "tpl-photo-leaf",
+      "title": "林间阳光",
+      "thumbnail": "/static/templates/photos/photo-leaf.jpg",
+      "image": "/static/templates/photos/photo-leaf.jpg",
+      "credit": "Unsplash / Lukasz Szmigiel",
+      "kind": "photo"
+    },
+    {
+      "id": "tpl-photo-bird",
+      "title": "枝头小鸟",
+      "thumbnail": "/static/templates/photos/photo-bird.jpg",
+      "image": "/static/templates/photos/photo-bird.jpg",
+      "credit": "Unsplash",
+      "kind": "photo"
     }
   ]
 }

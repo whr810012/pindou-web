@@ -40,11 +40,15 @@ export async function callOpenAiCompatibleImageApi(
   const isMatting = input.style === 'matting'
   const body: Record<string, unknown> = {
     model,
-    prompt: styleToPrompt(input.style),
+    prompt: styleToPrompt(input.style, {
+      gridSize: input.gridSize,
+      maxColors: input.maxColors,
+      mode: input.blueprintMode,
+    }),
     image: input.image,
     size: '1024x1024',
     watermark: false,
-    response_format: 'url',
+    response_format: 'b64_json',
   }
   if (isMatting) {
     body.output_format = 'png'

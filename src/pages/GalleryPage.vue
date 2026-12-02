@@ -222,7 +222,7 @@ async function useTemplate(item: TemplateItem) {
     <header class="craft-page-head">
       <h1 class="craft-page-head__title">拼豆图案例与素材</h1>
       <p class="craft-page-head__sub">
-        浏览卡通、花卉、风景、头像等拼豆案例与推荐参数，支持 MARD、COCO 色卡预设，一键进入工作台生成带色号图纸。
+        浏览真实照片转拼豆案例与推荐参数，支持 MARD、COCO 色卡预设，一键进入工作台生成带色号图纸。
       </p>
     </header>
 

@@ -20,17 +20,25 @@
 
 ## 预处理风格与提示词
 
-风格定义见 `prompts.ts`。按 Seedream 5.5 习惯写成 **编辑任务 → 改动 → 保留清单 → 拼豆输出约束**。
+**主路径是 `blueprint`（生成拼豆图纸）**，两种 `blueprintMode`：
+
+| mode | 行为 |
+|------|------|
+| `direct` | AI 直出成品图纸提示词；前端**只展示**，不做 snap / 色卡 |
+| `refine`（默认） | AI 出大色块底图；`snapAiBlueprint` 对齐后再 `flatTile` |
+
+提示词见 `buildBlueprintDirectPrompt` / `buildBlueprintRefinePrompt`。
 
 | `style` | 面板名称 | 说明 | 推荐场景 |
 |---------|----------|------|----------|
-| `enhance` | 清晰增强 | 轻增强边缘/对比，不改画风 | 真人照片 |
-| `sketch` | 线稿强化 | 加粗轮廓与色块分界 | 需要清晰填色边界 |
-| `cartoon` | 卡通扁平 | 赛璐璐大色块，约 12 色以内 | 插画、可爱图案 |
-| `flat` | 色块简化 | 海报扁平，颜色更少 | 极简、海报风 |
-| `matting` | 去背景 | 提示词要求透明底 + API `background=transparent` | 人物照片、主体图案 |
+| `blueprint` | 生成拼豆图纸 | 见上两种 mode；`gridSize` / `maxColors` | 主路径 |
+| `simplify` | 色块简化（更多） | 约 12 色硬边色块 | 先减色再映射 |
+| `enhance` | 清晰增强（更多） | 轻增强，不改画风 | 真人照片 |
+| `matting` | 去背景（更多） | 透明底 + API `background=transparent` | 人物/单品抠图 |
 
-Visual 兼容路径仍使用 SeedEdit `scale`（见 `STYLE_EDIT_SCALE`）。
+请求可选：`gridSize`（16|32|48，默认 32）、`maxColors`（6|8|12，默认 8）。
+
+旧 ID `cartoon` / `sketch` / `flat` 会映射到 `simplify`。Visual 兼容路径仍用 SeedEdit `scale`。
 
 ## 用户配置（BYOK）
 
@@ -101,7 +109,9 @@ npx netlify dev
 ```json
 {
   "image": "data:image/jpeg;base64,...",
-  "style": "enhance",
+  "style": "blueprint",
+  "gridSize": 32,
+  "maxColors": 8,
   "apiKey": "Ark API Key 或 AccessKey.txt 全文",
   "provider": "volcengine-ark",
   "baseUrl": "可选，OpenAI 兼容 endpoint",
@@ -109,19 +119,13 @@ npx netlify dev
 }
 ```
 
-**响应**
-
-```json
-{ "imageUrl": "https://..." }
-```
-
-或
+**响应**（优先内联 base64，避免浏览器拉 TOS CORS）
 
 ```json
 { "image": "data:image/png;base64,..." }
 ```
 
-**风格** `style`：`cartoon` | `sketch` | `flat` | `enhance`
+**风格** `style`：`blueprint` | `simplify` | `enhance` | `matting`
 
 ## Netlify 部署
 

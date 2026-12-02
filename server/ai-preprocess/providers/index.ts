@@ -30,5 +30,8 @@ export async function runImageProvider(input: ProviderRunInput): Promise<Provide
     visualReqKey: input.visualReqKey,
     image: input.image,
     style: input.style,
+    gridSize: input.gridSize,
+    maxColors: input.maxColors,
+    blueprintMode: input.blueprintMode,
   })
 }

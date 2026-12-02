@@ -96,12 +96,26 @@ function loadPaletteEntries(presetId) {
   return (palette.entryIds ?? []).map((id) => byId.get(id)).filter(Boolean)
 }
 
+function resolveItemImagePath(item) {
+  const thumb = item.thumbnail || item.image || ''
+  const rel = thumb.replace(/^\//, '')
+  const fromPublic = join(root, 'public', rel)
+  if (existsSync(fromPublic)) return fromPublic
+
+  const fileName = thumb.split('/').pop()
+  if (fileName) {
+    const inGallery = join(galleryDir, fileName)
+    if (existsSync(inGallery)) return inGallery
+    const inTemplates = join(root, 'public', 'static', 'templates', 'photos', fileName)
+    if (existsSync(inTemplates)) return inTemplates
+  }
+  return null
+}
+
 async function buildProjectForItem(item) {
-  const imagePath = join(galleryDir, `${item.id.replace('demo-', 'demo-')}.svg`)
-  const svgName = item.thumbnail?.split('/').pop()
-  const resolvedPath = svgName ? join(galleryDir, svgName) : imagePath
-  if (!existsSync(resolvedPath)) {
-    console.warn('[gallery-projects] skip missing image:', resolvedPath)
+  const resolvedPath = resolveItemImagePath(item)
+  if (!resolvedPath) {
+    console.warn('[gallery-projects] skip missing image:', item.id, item.thumbnail)
     return null
   }
 
@@ -110,12 +124,15 @@ async function buildProjectForItem(item) {
   const dataUrl = toImageDataUrl(resolvedPath)
   const { pixels: pixelArr, width, height } = await loadPixels(dataUrl)
   const pixels = new Uint8ClampedArray(pixelArr)
+  const mergeThreshold = item.mergeThreshold ?? 8
+  const maxColors = item.maxColors ?? 0
+  const isPhoto = Boolean(item.thumbnail?.match(/\.(jpe?g|png|webp)$/i))
 
   const { grid } = runPipeline(pixels, width, height, {
     gridWidth: item.gridWidth,
     mode: item.mode,
-    mergeThreshold: item.mergeThreshold ?? 8,
-    maxColors: item.maxColors ?? 0,
+    mergeThreshold,
+    maxColors,
     backgroundPaletteIds,
     excludedPaletteIds: [],
     palette: entries,
@@ -127,12 +144,15 @@ async function buildProjectForItem(item) {
     params: {
       gridWidth: item.gridWidth,
       mode: item.mode,
-      mergeThreshold: item.mergeThreshold ?? 8,
-      maxColors: item.maxColors ?? 0,
+      mergeThreshold,
+      maxColors,
       palettePresetId: item.palettePresetId,
       brand: 'MARD',
       imageAdjust: { brightness: 0, contrast: 0, saturation: 0 },
-      photoOptimize: { denoise: false, sharpen: false },
+      photoOptimize: {
+        denoise: isPhoto,
+        sharpen: isPhoto,
+      },
     },
     grid,
     excludedPaletteIds: [],

@@ -8,7 +8,7 @@ describe('resolveProviderId', () => {
       resolveProviderId({
         credentials: { type: 'bearer', apiKey: 'sk-test' },
         image: '',
-        style: 'cartoon',
+        style: 'enhance',
       }),
     ).toBe('volcengine-ark')
   })
@@ -22,7 +22,7 @@ describe('resolveProviderId', () => {
           secretAccessKey: 'secret',
         },
         image: '',
-        style: 'cartoon',
+        style: 'enhance',
       }),
     ).toBe('volcengine-visual')
   })
@@ -33,7 +33,7 @@ describe('resolveProviderId', () => {
         credentials: { type: 'bearer', apiKey: 'sk-test' },
         provider: 'openai-compatible',
         image: '',
-        style: 'cartoon',
+        style: 'enhance',
       }),
     ).toBe('openai-compatible')
   })

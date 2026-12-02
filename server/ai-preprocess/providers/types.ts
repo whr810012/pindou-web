@@ -14,6 +14,12 @@ export interface ProviderRunInput {
   visualReqKey?: string
   /** 显式指定引擎；缺省时按凭证类型推断 */
   provider?: AiProviderId
+  /** blueprint：目标网格边长 */
+  gridSize?: number
+  /** blueprint：最多纯色数 */
+  maxColors?: number
+  /** blueprint：direct | refine */
+  blueprintMode?: string
 }
 
 export interface ProviderRunResult {

@@ -33,8 +33,15 @@ export async function callJimengVisualApi(options: {
   image: string
   style: string
   reqKey?: string
+  gridSize?: number
+  maxColors?: number
+  blueprintMode?: string
 }): Promise<{ image?: string; imageUrl?: string }> {
-  const prompt = styleToPrompt(options.style)
+  const prompt = styleToPrompt(options.style, {
+    gridSize: options.gridSize,
+    maxColors: options.maxColors,
+    mode: options.blueprintMode,
+  })
   const base64 = stripDataUrl(options.image)
   const reqKey = resolveVisualReqKey(options.reqKey)
 

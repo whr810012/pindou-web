@@ -66,11 +66,12 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 
 | 风格 | 说明 | 适用场景 |
 |------|------|----------|
-| `enhance` | 清晰增强，最贴近原图 | 真人照片（推荐首选） |
-| `sketch` | 线稿强化，轮廓清晰 | 需要明显填色边界 |
-| `cartoon` | 卡通扁平，大色块 | 插画、可爱图案 |
-| `flat` | 色块简化，颜色更少 | 海报风、极简图案 |
-| `matting` | AI 去背景，透明底 | 人物/主体抠图后拼豆 |
+| `blueprint` | **主路径**：生成拼豆图纸 → 本地网格对齐 → 一像素一豆 | 默认推荐 |
+| `simplify` | 色块简化（更多） | 插画/照片先减色 |
+| `enhance` | 清晰增强（更多） | 真人照片 |
+| `matting` | 去背景（更多） | 人物/单品抠图 |
+
+`blueprint` 可传 `gridSize`（16/32/48）与 `maxColors`（6/8/12）。
 
 详见 [server/ai-preprocess/README.md](server/ai-preprocess/README.md)。
 
@@ -81,7 +82,7 @@ VITE_SITE_URL=https://dandanhub.vip/pindou
 | **上传体验** | 拖拽 / 粘贴 / WebP；素材库与示例图一键试 |
 | **生成参数** | 亮度·对比度·饱和度；最大颜色数；照片降噪/锐化 |
 | **导出** | 29×29 拼板线；PDF 分板多页导出；采购清单包数估算 |
-| **AI** | 去背景（matting）风格 |
+| **AI** | 拼豆图纸主路径（blueprint + snap + flatTile） |
 | **编辑** | 自动裁边；编辑器水平/垂直翻转 |
 | **项目流转** | 分享码导入导出 |
 | **小红书** | 粘贴分享文案解析图集（Cloudflare Pages Function） |
@@ -187,7 +188,7 @@ AI 超时：`timeout = 26` 需 Netlify Pro。
 | `/guide` | 拼豆新手教程 | 索引 |
 | `/bead-core` | 开源算法库 npm 介绍 | 索引 |
 
-画廊案例另有静态落地页：`/gallery/demo-cat/` 等。
+画廊案例另有静态落地页：`/gallery/photo-cat/` 等（真实照片案例）。
 
 ## 目录结构
 

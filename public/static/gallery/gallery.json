@@ -1,60 +1,116 @@
 {
   "items": [
     {
-      "id": "demo-cat",
-      "title": "像素小猫拼豆图",
-      "description": "96 色卡通拼豆案例 · MARD 主导色模式 · 新手入门推荐",
+      "id": "photo-cat",
+      "title": "橘猫特写拼豆图",
+      "description": "真实猫咪照片案例 · 168 色 · 适合照片转拼豆入门",
       "tags": [
-        "卡通",
-        "96色"
+        "真实照片",
+        "宠物",
+        "168色"
       ],
-      "thumbnail": "/static/gallery/demo-cat.svg",
+      "thumbnail": "/static/templates/photos/photo-cat.jpg",
       "gridWidth": 48,
-      "mode": "dominant",
-      "palettePresetId": "pindou-96",
-      "projectFile": "/static/gallery/projects/demo-cat.json"
+      "mode": "average",
+      "mergeThreshold": 10,
+      "palettePresetId": "pindou-168",
+      "projectFile": "/static/gallery/projects/photo-cat.json"
     },
     {
-      "id": "demo-flower",
-      "title": "简约花朵拼豆图",
-      "description": "168 色花卉拼豆案例 · 低合并阈值 · 细节保留更好",
+      "id": "photo-flower",
+      "title": "黄花近景拼豆图",
+      "description": "真实花卉照片案例 · 细节色块分明 · 适合练习填色",
       "tags": [
+        "真实照片",
         "花卉",
         "168色"
       ],
-      "thumbnail": "/static/gallery/demo-flower.svg",
+      "thumbnail": "/static/templates/photos/photo-flower.jpg",
       "gridWidth": 56,
-      "mode": "dominant",
-      "palettePresetId": "pindou-168",
-      "projectFile": "/static/gallery/projects/demo-flower.json"
-    },
-    {
-      "id": "demo-landscape",
-      "title": "像素风景拼豆图",
-      "description": "渐变天空风景拼豆案例 · 平均色模式 · 适合大面积色块",
-      "tags": [
-        "风景",
-        "真实模式"
-      ],
-      "thumbnail": "/static/gallery/demo-landscape.svg",
-      "gridWidth": 72,
       "mode": "average",
+      "mergeThreshold": 8,
       "palettePresetId": "pindou-168",
-      "projectFile": "/static/gallery/projects/demo-landscape.json"
+      "projectFile": "/static/gallery/projects/photo-flower.json"
     },
     {
-      "id": "demo-icon",
-      "title": "Q版头像拼豆图",
-      "description": "小尺寸头像拼豆案例 · 32 格宽 · 快速完成",
+      "id": "photo-dog",
+      "title": "狗狗肖像拼豆图",
+      "description": "真实狗狗照片案例 · 96 色简化 · 主体剪影清晰",
       "tags": [
-        "头像",
-        "快速"
+        "真实照片",
+        "宠物",
+        "96色"
       ],
-      "thumbnail": "/static/gallery/demo-icon.svg",
-      "gridWidth": 32,
-      "mode": "dominant",
+      "thumbnail": "/static/templates/photos/photo-dog.jpg",
+      "gridWidth": 48,
+      "mode": "average",
+      "mergeThreshold": 12,
       "palettePresetId": "pindou-96",
-      "projectFile": "/static/gallery/projects/demo-icon.json"
+      "projectFile": "/static/gallery/projects/photo-dog.json"
+    },
+    {
+      "id": "photo-coffee",
+      "title": "咖啡静物拼豆图",
+      "description": "真实静物照片案例 · 大色块 · 适合一像素一豆前的观察",
+      "tags": [
+        "真实照片",
+        "静物",
+        "168色"
+      ],
+      "thumbnail": "/static/templates/photos/photo-coffee.jpg",
+      "gridWidth": 48,
+      "mode": "average",
+      "mergeThreshold": 10,
+      "palettePresetId": "pindou-168",
+      "projectFile": "/static/gallery/projects/photo-coffee.json"
+    },
+    {
+      "id": "photo-mountain",
+      "title": "雪山风景拼豆图",
+      "description": "真实风景照片案例 · 平均色模式 · 大面积层次",
+      "tags": [
+        "真实照片",
+        "风景",
+        "168色"
+      ],
+      "thumbnail": "/static/templates/photos/photo-mountain.jpg",
+      "gridWidth": 64,
+      "mode": "average",
+      "mergeThreshold": 8,
+      "palettePresetId": "pindou-168",
+      "projectFile": "/static/gallery/projects/photo-mountain.json"
+    },
+    {
+      "id": "photo-leaf",
+      "title": "林间阳光拼豆图",
+      "description": "真实自然光照片案例 · 绿意层次 · 适合照片优化流程",
+      "tags": [
+        "真实照片",
+        "自然",
+        "168色"
+      ],
+      "thumbnail": "/static/templates/photos/photo-leaf.jpg",
+      "gridWidth": 56,
+      "mode": "average",
+      "mergeThreshold": 10,
+      "palettePresetId": "pindou-168",
+      "projectFile": "/static/gallery/projects/photo-leaf.json"
+    },
+    {
+      "id": "photo-bird",
+      "title": "枝头小鸟拼豆图",
+      "description": "真实鸟类照片案例 · 小主体 · 快速出图参考",
+      "tags": [
+        "真实照片",
+        "动物",
+        "96色"
+      ],
+      "thumbnail": "/static/templates/photos/photo-bird.jpg",
+      "gridWidth": 40,
+      "mode": "average",
+      "mergeThreshold": 12,
+      "palettePresetId": "pindou-96",
+      "projectFile": "/static/gallery/projects/photo-bird.json"
     }
   ]
 }

@@ -26,15 +26,16 @@ function applyH5Filter(path: string, style: AiPreprocessStyle): Promise<string> 
         let g = data[i + 1]
         let b = data[i + 2]
 
-        if (style === 'cartoon' || style === 'flat') {
-          const step = style === 'flat' ? 48 : 32
+        if (style === 'blueprint') {
+          const step = 64
           r = Math.round(r / step) * step
           g = Math.round(g / step) * step
           b = Math.round(b / step) * step
-        } else if (style === 'sketch') {
-          const gray = 0.299 * r + 0.587 * g + 0.114 * b
-          const edge = gray > 128 ? 255 : 60
-          r = g = b = edge
+        } else if (style === 'simplify') {
+          const step = 40
+          r = Math.round(r / step) * step
+          g = Math.round(g / step) * step
+          b = Math.round(b / step) * step
         } else if (style === 'enhance') {
           r = Math.min(255, r * 1.08 + 8)
           g = Math.min(255, g * 1.08 + 8)
